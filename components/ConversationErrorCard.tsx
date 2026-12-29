@@ -126,8 +126,12 @@ export function ConversationErrorCard({ issue }: ConversationErrorCardProps) {
       <div className="font-medium text-destructive [overflow-wrap:anywhere]">
         Conversation AI Engine Error: {transportCode}
       </div>
-      {normalizedMessage && (
+      {normalizedMessage ? (
         <div className="mt-1 text-foreground break-words">{normalizedMessage}</div>
+      ) : (
+        <div className="mt-1 text-foreground break-words">
+          No error details provided by {issue.source} event. Check browser Console (F12) for raw payload.
+        </div>
       )}
       {cta && <div className="mt-0.5 text-[11px] text-destructive/90">{cta}</div>}
       {showRaw && (

@@ -70,7 +70,7 @@ export function ConnectionStatusPanel({
       {/* Expandable detail panel: current RTC state plus the captured agent/RTM issues. */}
       <div
         id="connection-details-panel"
-        className={`fixed top-16 left-1/2 z-20 w-[min(92vw,22rem)] -translate-x-1/2 rounded-md border border-border bg-card/95 p-3 space-y-2 backdrop-blur-sm transition-opacity md:absolute md:left-0 md:top-full md:mt-3 md:w-[24rem] md:translate-x-0 md:translate-y-0 ${
+        className={`fixed top-16 left-1/2 z-50 w-[min(92vw,23rem)] -translate-x-1/2 rounded-xl border border-[#d9b968] bg-[#fffaf0]/98 p-3 space-y-2 text-[#4c2328] shadow-[0_18px_48px_rgba(24,4,14,0.38)] backdrop-blur-sm transition-opacity md:absolute md:left-auto md:right-0 md:top-full md:mt-3 md:w-[24rem] md:translate-x-0 md:translate-y-0 ${
           isOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
         }`}
         role="status"
@@ -78,15 +78,15 @@ export function ConnectionStatusPanel({
         aria-label="Connection details"
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="text-xs font-semibold tracking-wide text-foreground">
+          <div className="text-xs font-semibold tracking-wide text-[#54202a]">
             Connection Details
           </div>
-          <div className="text-[11px] text-muted-foreground">
+          <div className="text-[11px] font-medium text-[#806c57]">
             RTC {connectionState.toLowerCase()}
           </div>
         </div>
         {connectionIssues.length === 0 ? (
-          <div className="text-xs text-muted-foreground">No RTM or agent errors reported.</div>
+          <div className="text-xs text-[#806c57]">No RTM or agent errors reported.</div>
         ) : (
           <div className="min-w-0 space-y-2 max-h-56 overflow-auto pr-1">
             {connectionIssues.map((issue) => (

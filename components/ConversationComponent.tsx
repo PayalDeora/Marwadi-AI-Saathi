@@ -312,6 +312,7 @@ export default function ConversationComponent({
         );
         // Agent error: capture raw RTM messages so message.error surfaces even if higher-level events don't.
         ai.on(AgoraVoiceAIEvents.AGENT_ERROR, (agentUserId, error) => {
+          console.warn('[AI Saathi agent-error]', agentUserId, error);
           addConnectionIssue({
             id: `${Date.now()}-${agentUserId}-agent-error-${error.code}`,
             source: 'agent',
