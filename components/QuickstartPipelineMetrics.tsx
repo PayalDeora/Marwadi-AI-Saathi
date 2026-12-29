@@ -52,7 +52,7 @@ export function QuickstartPipelineMetrics({
                 /
               </span>
             )}
-            <span className="rounded-lg border border-[#dfc27c]/65 bg-[#fff6df]/10 px-2.5 py-0.5 text-xs font-semibold leading-4 text-[#fff3d5] shadow-sm">
+            <span className="max-w-full truncate rounded-lg border border-[#dfc27c]/65 bg-[#fff6df]/10 px-2 py-0.5 text-[11px] font-semibold leading-4 text-[#fff3d5] shadow-sm sm:px-2.5 sm:text-xs">
               {modelLabel(model)} {step.label}
               {metric && (
                 <span

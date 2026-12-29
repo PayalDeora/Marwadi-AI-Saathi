@@ -345,7 +345,7 @@ export function SaathiAvatar({
         <span>{chipLabel}</span>
       </div>
 
-      <MehrabCrown className="relative z-10 -mb-1.5 mt-1 h-5 w-40" />
+      <MehrabCrown className="relative z-10 -mb-2 mt-0.5 h-5 w-36 shrink-0" />
 
       <div
         className={`saathi-avatar-art ${voice === 'female' ? 'saathi-avatar-female' : 'saathi-avatar-male'}`}

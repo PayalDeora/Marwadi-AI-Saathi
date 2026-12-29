@@ -385,7 +385,7 @@ export default function LandingPage() {
   return (
     <div
       data-theme={theme}
-      className={`royal-theme relative flex min-h-screen flex-col text-[#54202a] transition-colors duration-500 ${showConversation ? 'h-dvh overflow-hidden' : 'min-h-dvh overflow-x-hidden'}`}
+      className={`royal-theme relative flex min-h-screen flex-col text-[#54202a] transition-colors duration-500 ${showConversation ? 'min-h-dvh overflow-x-hidden lg:h-dvh lg:overflow-hidden' : 'min-h-dvh overflow-x-hidden'}`}
     >
       {/* Fixed full-bleed Mehrangarh Fort sunset backdrop — persists on every theme & view */}
       <div className="royal-sunset-bg-layer" aria-hidden="true">
@@ -557,7 +557,7 @@ export default function LandingPage() {
       </div>
 
       {/* Persistent attribution footer for the pre-call and in-call views. */}
-      <footer className="fixed bottom-0 right-0 z-40 py-4 pr-4 md:py-6 md:pr-6">
+      <footer className={`fixed bottom-0 right-0 z-40 py-4 pr-4 md:py-6 md:pr-6 ${showConversation ? 'hidden lg:block' : ''}`}>
         <div className="royal-muted-ink flex items-center justify-end gap-2">
           <span className="text-xs font-medium tracking-wide uppercase">
             Powered by

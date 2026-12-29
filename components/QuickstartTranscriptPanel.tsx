@@ -116,7 +116,7 @@ export function QuickstartTranscriptPanel({
       aria-label="Transcription panel"
     >
       {/* Header */}
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#ead8b5] bg-[linear-gradient(115deg,#fff5df,#fffaf0)] px-4 py-3 sm:px-5">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-[#ead8b5] bg-[linear-gradient(115deg,#fff5df,#fffaf0)] px-3 py-2.5 sm:px-5 sm:py-3">
         <div className="flex min-w-0 items-center gap-3">
           <div
             className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[#e4cb8e] bg-[#741d2b] text-[#ffe6a5] shadow-sm"

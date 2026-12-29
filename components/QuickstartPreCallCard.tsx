@@ -533,7 +533,7 @@ export function QuickstartPreCallCard({
                 <p className="mb-2.5 flex items-center gap-2 text-sm font-bold text-[#54202a]">
                   <Volume2 size={17} className="text-[#a45e32]" aria-hidden="true" /> Saathi का अवतार व आवाज़
                 </p>
-                <div className="grid grid-cols-2 gap-3" role="group" aria-label="Saathi की आवाज़ चुनें">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" role="group" aria-label="Saathi की आवाज़ चुनें">
                   {(
                     [
                       { id: 'male', label: 'हथाई राम (पुरुष)', sub: 'Algenib · गहरी, रौबदार जोधपुरी आवाज़' },

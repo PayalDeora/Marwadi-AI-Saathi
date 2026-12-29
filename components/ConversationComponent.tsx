@@ -685,7 +685,7 @@ export default function ConversationComponent({
       }
       visualizer={
         <div
-          className="relative flex h-full min-h-[21rem] w-full max-w-4xl flex-col items-center justify-center overflow-hidden rounded-[1.75rem] border border-[#d9b968] bg-[radial-gradient(ellipse_at_50%_45%,#fff9ec_0%,#f8edd7_58%,#f0dfc0_100%)] px-5 py-4 shadow-[0_18px_55px_rgba(93,34,42,0.09)]"
+          className="relative flex h-full min-h-0 w-full flex-col items-center justify-center px-1 sm:px-2"
           role="region"
           aria-label="AI Saathi live avatar"
         >
