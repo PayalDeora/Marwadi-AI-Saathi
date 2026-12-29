@@ -19,7 +19,99 @@ export function normalizeTranscriptSpacing(text: string): string {
 // Agora timestamps vary by source: some RTM payloads use Unix-seconds while
 // RTC events use milliseconds. Values already above 1e12 are milliseconds; others need scaling.
 export function normalizeTimestampMs(timestamp: number): number {
+  if (!Number.isFinite(timestamp)) return Date.now();
   return timestamp > 1e12 ? timestamp : timestamp * 1000;
+}
+
+// Safely extract display text from a raw transcription payload whether it arrives
+// as `text`, `content`, or an array of word segments (`words`).
+export function extractTranscriptText(payload: Record<string, unknown>): string {
+  if (typeof payload.text === 'string' && payload.text.trim().length > 0) {
+    return payload.text;
+  }
+  if (typeof payload.content === 'string' && payload.content.trim().length > 0) {
+    return payload.content;
+  }
+  if (Array.isArray(payload.words)) {
+    return payload.words
+      .map((entry) => {
+        if (entry && typeof entry === 'object' && typeof (entry as { word?: unknown }).word === 'string') {
+          return (entry as { word: string }).word;
+        }
+        return '';
+      })
+      .join('');
+  }
+  return '';
+}
+
+export type TranscriptItem = TranscriptHelperItem<Partial<UserTranscription | AgentTranscription>>;
+
+// Merge AgoraVoiceAI's transcript items with a raw RTM fallback list so dropped,
+// missing-turn_id, or post-reconnect RTM transcription events never vanish from chat.
+export function mergeTranscriptWithFallback(
+  primary: TranscriptItem[],
+  fallback: TranscriptItem[],
+): TranscriptItem[] {
+  if (fallback.length === 0) return primary;
+  if (primary.length === 0) return fallback;
+
+  const merged = primary.map((item) => ({ ...item }));
+
+  for (const fb of fallback) {
+    const fbText = typeof fb.text === 'string' ? fb.text.trim() : '';
+    if (!fbText) continue;
+
+    // 1. Exact turn match by uid + finite turn_id (and stream_id when both present).
+    const matchIndex = merged.findIndex((item) => {
+      if (String(item.uid) !== String(fb.uid)) return false;
+      const sameTurn =
+        Number.isFinite(Number(item.turn_id)) &&
+        Number.isFinite(Number(fb.turn_id)) &&
+        Number(item.turn_id) === Number(fb.turn_id);
+      if (!sameTurn) return false;
+      if (item.stream_id !== undefined && fb.stream_id !== undefined) {
+        return item.stream_id === fb.stream_id;
+      }
+      return true;
+    });
+
+    if (matchIndex >= 0) {
+      const existing = merged[matchIndex];
+      const existingText = typeof existing.text === 'string' ? existing.text.trim() : '';
+      // Prefer the fallback only when it carries strictly fuller text or a newer timestamp.
+      const fbNewer =
+        typeof fb._time === 'number' &&
+        (typeof existing._time !== 'number' || fb._time >= existing._time);
+      if (fbText.length > existingText.length || (fbNewer && fbText !== existingText && fbText.length >= existingText.length)) {
+        merged[matchIndex] = {
+          ...existing,
+          text: fb.text,
+          _time: fb._time ?? existing._time,
+          status: fb.status ?? existing.status,
+        };
+      }
+      continue;
+    }
+
+    // 2. Guard against duplicates when AgoraVoiceAI synthesized a different turn_id
+    //    (e.g., missing turn_id on upstream payload) with identical speaker + text.
+    const sameTextRecent = merged.some((item) => {
+      if (String(item.uid) !== String(fb.uid)) return false;
+      const existingText = typeof item.text === 'string' ? item.text.trim() : '';
+      return existingText === fbText;
+    });
+    if (!sameTextRecent) {
+      merged.push(fb);
+    }
+  }
+
+  return merged.sort((a, b) => {
+    const ta = typeof a._time === 'number' ? normalizeTimestampMs(a._time) : 0;
+    const tb = typeof b._time === 'number' ? normalizeTimestampMs(b._time) : 0;
+    if (ta !== tb) return ta - tb;
+    return (Number(a.turn_id) || 0) - (Number(b.turn_id) || 0);
+  });
 }
 
 // Adapts a toolkit TranscriptHelperItem to the shape expected by agora-agent-uikit.
@@ -71,12 +163,16 @@ export function getMessageList(
     .map(toMessageListItem);
 }
 
-// Returns the single active in-progress turn, or null when none exists.
-// At most one turn is in-progress at a time. The transcript panel renders this
-// as a live streaming bubble, distinct from the static message history.
+// Returns the latest active in-progress turn, or null when none exists.
+// Iterating from the end prevents an orphaned earlier IN_PROGRESS turn from
+// blocking newer streaming updates.
 export function getCurrentInProgressMessage(
   transcript: TranscriptHelperItem<Partial<UserTranscription | AgentTranscription>>[],
 ) {
-  const item = transcript.find((entry) => entry.status === TurnStatus.IN_PROGRESS);
-  return item ? toMessageListItem(item) : null;
+  for (let i = transcript.length - 1; i >= 0; i -= 1) {
+    if (transcript[i].status === TurnStatus.IN_PROGRESS) {
+      return toMessageListItem(transcript[i]);
+    }
+  }
+  return null;
 }

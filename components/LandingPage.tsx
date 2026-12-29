@@ -306,7 +306,10 @@ export default function LandingPage() {
         responseData.uid,
       );
       await rtm.login({ token: responseData.token });
-      await rtm.subscribe(responseData.channel);
+      await rtm.subscribe(responseData.channel, {
+        withMessage: true,
+        withPresence: true,
+      });
 
       // 3. All dependencies ready — store state and show conversation
       setRtmClient(rtm);

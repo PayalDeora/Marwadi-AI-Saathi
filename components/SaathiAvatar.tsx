@@ -75,9 +75,25 @@ export function SaathiAvatar({
   const analyserRef = useRef<AudioLipSyncAnalyser | null>(null);
   const mouthRef = useRef<MouthShape>(REST_MOUTH);
 
-  const isSpeaking = isAgentConnected && agentState === AgentState.SPEAKING;
-  const isListening = isAgentConnected && agentState === AgentState.LISTENING;
-  const isThinking = isAgentConnected && agentState === AgentState.THINKING;
+  const [audioSpeaking, setAudioSpeaking] = useState(false);
+
+  useEffect(() => {
+    if (!isAgentConnected) {
+      setAudioSpeaking(false);
+      return;
+    }
+    if (voiceLevel > 0.055) {
+      setAudioSpeaking(true);
+      return;
+    }
+    const timer = window.setTimeout(() => setAudioSpeaking(false), 380);
+    return () => window.clearTimeout(timer);
+  }, [isAgentConnected, voiceLevel]);
+
+  const isSpeaking =
+    isAgentConnected && (agentState === AgentState.SPEAKING || audioSpeaking);
+  const isListening = isAgentConnected && !isSpeaking && agentState === AgentState.LISTENING;
+  const isThinking = isAgentConnected && !isSpeaking && agentState === AgentState.THINKING;
   const state: AvatarExpressionState = isSpeaking
     ? 'speaking'
     : isThinking
@@ -328,9 +344,10 @@ export function SaathiAvatar({
           ? '✦ तैयार हैं'
           : '○ जुड़ रहे हैं';
 
-  const captionSnippet = isSpeaking && spokenText.trim()
-    ? spokenText.trim().split(/\s+/).slice(-9).join(' ')
-    : '';
+  const captionSnippet =
+    isAgentConnected && agentState === AgentState.SPEAKING && spokenText.trim()
+      ? spokenText.trim().split(/\s+/).slice(-9).join(' ')
+      : '';
 
   return (
     <section className="saathi-avatar-card" aria-label={`AI Saathi avatar: ${status}`}>

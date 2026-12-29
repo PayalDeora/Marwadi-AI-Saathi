@@ -17,6 +17,7 @@ import {
   AgentState,
   MessageSalStatus,
   TranscriptHelperMode,
+  TurnStatus,
   type TranscriptHelperItem,
   type UserTranscription,
   type AgentTranscription,
@@ -25,10 +26,13 @@ import { MicButtonWithVisualizer } from 'agora-agent-uikit/rtc';
 import { DEFAULT_AGENT_UID } from '@/lib/agora';
 import { buildModelRequestFields } from '@/lib/gemini-live-models';
 import {
+  extractTranscriptText,
   getCurrentInProgressMessage,
   getMessageList,
+  mergeTranscriptWithFallback,
   normalizeTimestampMs,
   normalizeTranscript,
+  type TranscriptItem,
 } from '@/lib/conversation';
 import { MicrophoneSelector } from './MicrophoneSelector';
 import {
@@ -128,7 +132,15 @@ export default function ConversationComponent({
   const [copiedSummary, setCopiedSummary] = useState(false);
   const [showWebResearch, setShowWebResearch] = useState(false);
   const [idleWarningVisible, setIdleWarningVisible] = useState(false);
+  const [transcriptStalled, setTranscriptStalled] = useState(false);
   const lastActivityMsRef = useRef<number>(0);
+  const lastTranscriptUpdateMsRef = useRef<number>(0);
+  const lastAudioSpeechMsRef = useRef<number>(0);
+  const stallResubscribeDoneRef = useRef(false);
+  const rtmDisconnectedRef = useRef(false);
+  const fallbackTurnSeqRef = useRef(0);
+  const fallbackTurnsRef = useRef<Map<string, TranscriptItem>>(new Map());
+  const [rtmFallbackTranscript, setRtmFallbackTranscript] = useState<TranscriptItem[]>([]);
 
   // Tracks granular RTC connection state for the status dot.
   // Agora states: DISCONNECTED | CONNECTING | CONNECTED | DISCONNECTING | RECONNECTING
@@ -266,9 +278,17 @@ export default function ConversationComponent({
         }
 
         ai.on(AgoraVoiceAIEvents.TRANSCRIPT_UPDATED, (t) => {
-          lastActivityMsRef.current = Date.now();
-          setIdleWarningVisible(false);
-          setRawTranscript([...t]);
+          try {
+            const now = Date.now();
+            lastActivityMsRef.current = now;
+            lastTranscriptUpdateMsRef.current = now;
+            stallResubscribeDoneRef.current = false;
+            setIdleWarningVisible(false);
+            setTranscriptStalled(false);
+            setRawTranscript(Array.isArray(t) ? [...t] : []);
+          } catch (err) {
+            console.warn('[AI Saathi transcript-update error]', err);
+          }
         });
         // Agent state drives avatar expression, independent of RTC audio presence.
         ai.on(AgoraVoiceAIEvents.AGENT_STATE_CHANGED, (_, event) => {
@@ -376,7 +396,10 @@ export default function ConversationComponent({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isReady, joinSuccess]);
 
-  // Raw RTM parsing is kept as a fallback for signaling-level errors and SAL status.
+  // Raw RTM listener: keeps signaling error/SAL capture AND adds:
+  //   1. Automatic RTM re-subscribe after transient disconnects / reconnects.
+  //   2. Fallback transcript capture for `assistant.transcription` and
+  //      `user.transcription` so dropped/missing-turn_id events never freeze chat.
   useEffect(() => {
     const handleRtmMessage = (event: {
       message: string | Uint8Array;
@@ -422,21 +445,133 @@ export default function ConversationComponent({
             timestamp: normalizeTimestampMs(p.timestamp ?? Date.now()),
           });
         }
+        return;
+      }
+
+      if (!parsed || typeof parsed !== 'object') return;
+      const obj = parsed as Record<string, unknown>;
+      const msgObject = obj.object;
+      if (
+        msgObject !== 'assistant.transcription' &&
+        msgObject !== 'user.transcription'
+      ) {
+        return;
+      }
+
+      const text = extractTranscriptText(obj);
+      if (!text.trim()) return;
+
+      const isUser = msgObject === 'user.transcription';
+      const resolvedUid = isUser ? '0' : String(event.publisher || agentUID);
+      const rawTurnId = obj.turn_id;
+      const hasFiniteTurnId =
+        rawTurnId !== undefined &&
+        rawTurnId !== null &&
+        Number.isFinite(Number(rawTurnId));
+      const streamId =
+        obj.stream_id !== undefined && obj.stream_id !== null
+          ? Number(obj.stream_id)
+          : undefined;
+      const now = Date.now();
+      const rawTime =
+        typeof obj.send_ts === 'number'
+          ? obj.send_ts
+          : typeof obj.timestamp === 'number'
+            ? obj.timestamp
+            : now;
+
+      const turnKey = hasFiniteTurnId
+        ? `${resolvedUid}:t:${Number(rawTurnId)}:s:${Number.isFinite(streamId) ? streamId : 0}`
+        : `${resolvedUid}:seq:${text.trim().slice(0, 24)}:${Math.floor(now / 12_000)}`;
+
+      const existing = fallbackTurnsRef.current.get(turnKey);
+      const turnId = hasFiniteTurnId
+        ? Number(rawTurnId)
+        : existing?.turn_id ?? (1_000_000 + ++fallbackTurnSeqRef.current);
+
+      const nextStatus =
+        obj.turn_status === TurnStatus.IN_PROGRESS
+          ? TurnStatus.IN_PROGRESS
+          : TurnStatus.END;
+
+      fallbackTurnsRef.current.set(turnKey, {
+        turn_id: turnId,
+        uid: resolvedUid,
+        stream_id: typeof streamId === 'number' && Number.isFinite(streamId) ? streamId : 0,
+        _time: normalizeTimestampMs(rawTime),
+        text,
+        status: nextStatus,
+        metadata: obj as Partial<UserTranscription | AgentTranscription>,
+      });
+
+      // Keep memory bounded during long calls.
+      if (fallbackTurnsRef.current.size > 160) {
+        const firstKey = fallbackTurnsRef.current.keys().next().value;
+        if (firstKey !== undefined) fallbackTurnsRef.current.delete(firstKey);
+      }
+
+      lastActivityMsRef.current = now;
+      lastTranscriptUpdateMsRef.current = now;
+      stallResubscribeDoneRef.current = false;
+      setIdleWarningVisible(false);
+      setTranscriptStalled(false);
+      setRtmFallbackTranscript(Array.from(fallbackTurnsRef.current.values()));
+    };
+
+    const handleRtmStatus = (status: {
+      state?: string;
+      reason?: string;
+    }) => {
+      const state = status?.state ?? '';
+      if (state && state !== 'CONNECTED') {
+        console.warn('[AI Saathi rtm-status]', state, status?.reason ?? '');
+      }
+      if (state === 'RECONNECTING' || state === 'DISCONNECTED' || state === 'FAILED') {
+        rtmDisconnectedRef.current = true;
+      }
+      if (state === 'FAILED' || state === 'DISCONNECTED') {
+        addConnectionIssue({
+          id: `${Date.now()}-rtm-status-${state}`,
+          source: 'rtm-signaling',
+          agentUserId: agentUID,
+          code: state,
+          message: `Live transcript channel ${state.toLowerCase()}${status?.reason ? ` (${status.reason})` : ''}. Reconnecting automatically...`,
+          timestamp: Date.now(),
+        });
+      }
+      if (state === 'CONNECTED' && rtmDisconnectedRef.current) {
+        rtmDisconnectedRef.current = false;
+        rtmClient
+          .subscribe(agoraData.channel, {
+            withMessage: true,
+            withPresence: true,
+          })
+          .then(() => {
+            console.info('[AI Saathi rtm] re-subscribed after reconnect');
+          })
+          .catch((err) => {
+            console.warn('[AI Saathi rtm] re-subscribe failed:', err);
+          });
       }
     };
 
     rtmClient.addEventListener('message', handleRtmMessage);
+    rtmClient.addEventListener('status', handleRtmStatus);
     return () => {
       rtmClient.removeEventListener('message', handleRtmMessage);
+      rtmClient.removeEventListener('status', handleRtmStatus);
     };
-  }, [rtmClient, addConnectionIssue]);
+  }, [rtmClient, addConnectionIssue, agentUID, agoraData.channel]);
 
   // The toolkit uses uid="0" for local user speech — remap to actual RTC UID
   // so the transcript panel renders user messages on the correct side.
-  // Also normalize punctuation spacing for display when upstream text arrives compacted.
+  // Merge raw RTM fallback turns so dropped or missing-turn_id events still appear.
   const transcript = useMemo(() => {
-    return normalizeTranscript(rawTranscript, String(client.uid));
-  }, [rawTranscript, client.uid]);
+    const localUID = String(client.uid);
+    const primary = normalizeTranscript(rawTranscript, localUID);
+    const fallback = normalizeTranscript(rtmFallbackTranscript, localUID);
+    return mergeTranscriptWithFallback(primary, fallback);
+  }, [rawTranscript, rtmFallbackTranscript, client.uid]);
 
   // Completed (END + INTERRUPTED) messages shown as history.
   // INTERRUPTED must be included — if the agent's first turn is cut off,
@@ -501,6 +636,12 @@ export default function ConversationComponent({
       try {
         const raw = agentAudioTrack.getVolumeLevel();
         const level = Math.max(0, Math.min(1, raw * 1.6));
+        if (level > 0.08) {
+          const now = Date.now();
+          lastAudioSpeechMsRef.current = now;
+          lastActivityMsRef.current = now;
+          setIdleWarningVisible(false);
+        }
         setAgentVoiceLevel((previous) => Math.abs(previous - level) < 0.02 ? previous : level);
       } catch {
         setAgentVoiceLevel(0);
@@ -543,18 +684,45 @@ export default function ConversationComponent({
    * If we also unpublish in the toggle, usePublish and the button fight each other
    * and break the MicButtonWithVisualizer Web Audio graph.
    */
-  // Live call duration timer + gentle 95s idle warning before Gemini Live's 120s timeout.
+  // Live call duration timer + gentle 95s idle warning + auto RTM re-sync if
+  // live audio continues while transcript packets stop arriving for > 18s.
   useEffect(() => {
     if (!joinSuccess || showSummary) return;
-    lastActivityMsRef.current = Date.now();
+    const startNow = Date.now();
+    lastActivityMsRef.current = startNow;
+    lastTranscriptUpdateMsRef.current = startNow;
     const id = window.setInterval(() => {
       setElapsedSeconds((prev) => prev + 1);
-      if (Date.now() - lastActivityMsRef.current >= 95_000) {
+      const now = Date.now();
+      if (now - lastActivityMsRef.current >= 95_000) {
         setIdleWarningVisible(true);
+      }
+      const audioActiveRecently =
+        lastAudioSpeechMsRef.current > 0 &&
+        now - lastAudioSpeechMsRef.current < 10_000;
+      const transcriptAgeMs = now - lastTranscriptUpdateMsRef.current;
+      if (audioActiveRecently && transcriptAgeMs >= 18_000) {
+        if (!stallResubscribeDoneRef.current) {
+          stallResubscribeDoneRef.current = true;
+          console.warn(
+            '[AI Saathi rtm] audio active without transcript update for 18s — attempting RTM re-subscribe',
+          );
+          rtmClient
+            .subscribe(agoraData.channel, {
+              withMessage: true,
+              withPresence: true,
+            })
+            .catch((err) => {
+              console.warn('[AI Saathi rtm] re-subscribe failed:', err);
+            });
+        }
+        if (transcriptAgeMs >= 20_000) {
+          setTranscriptStalled(true);
+        }
       }
     }, 1000);
     return () => window.clearInterval(id);
-  }, [joinSuccess, showSummary]);
+  }, [joinSuccess, showSummary, rtmClient, agoraData.channel]);
 
   const handleMicToggle = useCallback(async () => {
     const next = !isEnabled;
@@ -682,6 +850,8 @@ export default function ConversationComponent({
           messageList={messageList}
           currentInProgressMessage={currentInProgressMessage}
           agentUID={agentUID}
+          agentName={agentDisplayName}
+          stalledNotice={transcriptStalled}
         />
       }
       visualizer={

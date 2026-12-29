@@ -14,6 +14,8 @@ type QuickstartTranscriptPanelProps = {
   messageList: TranscriptMessage[];
   currentInProgressMessage: TranscriptMessage | null;
   agentUID: string;
+  agentName?: string;
+  stalledNotice?: boolean;
 };
 
 function formatMessageTime(createdAt?: number) {
@@ -24,10 +26,14 @@ function formatMessageTime(createdAt?: number) {
   }).format(new Date(createdAt));
 }
 
-function buildPlainTranscript(messages: TranscriptMessage[], agentUID: string) {
+function buildPlainTranscript(
+  messages: TranscriptMessage[],
+  agentUID: string,
+  agentName: string,
+) {
   return messages
     .map((m) => {
-      const who = String(m.uid) === agentUID ? 'AI Saathi' : 'आप';
+      const who = String(m.uid) === agentUID ? agentName : 'आप';
       const time = formatMessageTime(m.createdAt);
       return `${time ? `[${time}] ` : ''}${who}: ${m.text?.trim() || ''}`;
     })
@@ -41,6 +47,8 @@ export function QuickstartTranscriptPanel({
   messageList,
   currentInProgressMessage,
   agentUID,
+  agentName = 'Saathi',
+  stalledNotice = false,
 }: QuickstartTranscriptPanelProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const [fontStep, setFontStep] = useState(1);
@@ -85,7 +93,7 @@ export function QuickstartTranscriptPanel({
   };
 
   const handleCopy = async () => {
-    const content = buildPlainTranscript(allMessages, agentUID);
+    const content = buildPlainTranscript(allMessages, agentUID, agentName);
     if (!content) return;
     try {
       await navigator.clipboard.writeText(content);
@@ -97,9 +105,9 @@ export function QuickstartTranscriptPanel({
   };
 
   const handleDownload = () => {
-    const content = buildPlainTranscript(allMessages, agentUID);
+    const content = buildPlainTranscript(allMessages, agentUID, agentName);
     if (!content) return;
-    const blob = new Blob([`AI Saathi बातचीत\n${'─'.repeat(28)}\n\n${content}\n`], {
+    const blob = new Blob([`${agentName} बातचीत\n${'─'.repeat(28)}\n\n${content}\n`], {
       type: 'text/plain;charset=utf-8',
     });
     const url = URL.createObjectURL(blob);
@@ -264,7 +272,7 @@ export function QuickstartTranscriptPanel({
             const isStreaming =
               currentInProgressMessage !== null &&
               message === currentInProgressMessage;
-            const label = isAgent ? 'Saathi' : 'आप';
+            const label = isAgent ? agentName : 'आप';
             const text = message.text?.trim();
             const time = formatMessageTime(message.createdAt);
 
@@ -302,6 +310,17 @@ export function QuickstartTranscriptPanel({
           })
         )}
       </div>
+
+      {/* Gentle notice if live audio plays while upstream transcript packets stall */}
+      {stalledNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="shrink-0 border-t border-[#e5c985] bg-[#fff4d6] px-4 py-2 text-[11px] font-medium leading-4 text-[#6d3e14]"
+        >
+          आवाज़ आ रही है, पर लाइव टेक्स्ट अटका हुआ है — कनेक्शन री-सिंक हो रहा है। यदि नए संदेश न दिखें तो कॉल समाप्त कर फिर शुरू करें।
+        </div>
+      )}
 
       {/* Floating jump-to-latest button */}
       {!autoScroll && messages.length > 0 && (
