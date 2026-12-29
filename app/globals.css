@@ -1,0 +1,1051 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Yatra+One&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Light theme (default). Dark tokens apply when the OS prefers dark mode. */
+:root {
+  color-scheme: light;
+
+  /* --- Agora light token set --- */
+
+  /* Backgrounds */
+  --background:       220 20% 98%;
+  --surface:          220 18% 96%;
+  --surface-elevated: 220 16% 94%;
+
+  /* Semantic surface aliases */
+  --card:             0 0% 100%;
+  --card-foreground:  220 25% 12%;
+  --popover:          0 0% 100%;
+  --popover-foreground: 220 25% 12%;
+  --muted:            220 14% 94%;
+
+  /* Borders / inputs */
+  --border:           220 13% 88%;
+  --input:            220 13% 88%;
+
+  /* Foreground */
+  --foreground:       220 25% 12%;
+  --muted-foreground: 220 10% 42%;
+
+  /* Brand — Agora cyan */
+  --primary:            194 100% 42%;
+  --primary-foreground: 220 25% 12%;
+
+  /* Secondary — quiet surface-level control */
+  --secondary:            220 14% 94%;
+  --secondary-foreground: 220 25% 12%;
+
+  /* Accent — same hue as primary */
+  --accent:            194 100% 42%;
+  --accent-foreground: 220 25% 12%;
+
+  /* Destructive — end call, error states only */
+  --destructive:            0 72% 52%;
+  --destructive-foreground: 0 0% 100%;
+
+  /* Focus ring */
+  --ring: 194 100% 42%;
+
+  /* Radius base (8px) */
+  --radius: 0.5rem;
+
+  /* Charts */
+  --chart-1: 194 100% 42%;
+  --chart-2: 220 10% 45%;
+  --chart-3: 220 10% 35%;
+  --chart-4: 0 72% 52%;
+  --chart-5: 150 50% 40%;
+
+  /* Sidebar */
+  --sidebar-background:         0 0% 100%;
+  --sidebar-foreground:         220 25% 12%;
+  --sidebar-primary:            194 100% 42%;
+  --sidebar-primary-foreground: 220 25% 12%;
+  --sidebar-accent:             220 14% 94%;
+  --sidebar-accent-foreground:  220 25% 12%;
+  --sidebar-border:             220 13% 88%;
+  --sidebar-ring:               194 100% 42%;
+
+  /*
+   * AgentVisualizer: same order as dark — cool/primary at bar bottom, soft mid, purple at top.
+   * Light: blue ≈ cyan role; dark: overridden below (cyan → soft → purple).
+   */
+  --viz-stop-1: 225 92% 50%;
+  --viz-stop-2: 220 14% 78%;
+  --viz-stop-3: 285 58% 48%;
+
+  /* Font */
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Yatra One', 'Noto Sans Devanagari', Georgia, serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    /* --- Agora dark token set --- */
+
+    --background:       220 14% 5%;
+    --surface:          220 12% 9%;
+    --surface-elevated: 220 10% 13%;
+
+    --card:             220 12% 9%;
+    --card-foreground:  220 15% 95%;
+    --popover:          220 10% 13%;
+    --popover-foreground: 220 15% 95%;
+    --muted:            220 12% 9%;
+
+    --border:           220 10% 18%;
+    --input:            220 10% 18%;
+
+    --foreground:       220 15% 95%;
+    --muted-foreground: 220 10% 50%;
+
+    --primary:            194 100% 50%;
+    --primary-foreground: 220 14% 5%;
+
+    --secondary:            220 10% 13%;
+    --secondary-foreground: 220 15% 95%;
+
+    --accent:            194 100% 50%;
+    --accent-foreground: 220 14% 5%;
+
+    --destructive:            0 72% 58%;
+    --destructive-foreground: 0 0% 100%;
+
+    --ring: 194 100% 50%;
+
+    --chart-1: 194 100% 50%;
+    --chart-2: 220 10% 60%;
+    --chart-3: 220 10% 40%;
+    --chart-4: 0 72% 58%;
+    --chart-5: 150 60% 45%;
+
+    --sidebar-background:         220 12% 9%;
+    --sidebar-foreground:         220 15% 95%;
+    --sidebar-primary:            194 100% 50%;
+    --sidebar-primary-foreground: 220 14% 5%;
+    --sidebar-accent:             220 10% 13%;
+    --sidebar-accent-foreground:  220 15% 95%;
+    --sidebar-border:             220 10% 18%;
+    --sidebar-ring:               194 100% 50%;
+
+    /* Agent visualizer accent ramp used by the current conversation UI. */
+    --viz-stop-1: 194 100% 58%;
+    --viz-stop-2: 215 42% 72%;
+    --viz-stop-3: 272 62% 72%;
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+  color: hsl(var(--foreground));
+  background-color: hsl(var(--background));
+}
+
+/* Royal Marwar palette used by both the welcome and live conversation views. */
+/* Default theme: Royal Sunset Glow (`sunset`), inspired directly by the glowing */
+/* Rajasthani stage lighting & sunset Mehrangarh Fort reference photos. */
+.royal-theme,
+.royal-theme[data-theme='sunset'] {
+  color-scheme: light;
+  --background: 37 68% 82%;
+  --surface: 38 64% 88%;
+  --surface-elevated: 39 70% 92%;
+  --card: 41 78% 95%;
+  --card-foreground: 6 58% 18%;
+  --popover: 41 78% 96%;
+  --popover-foreground: 6 58% 18%;
+  --muted: 37 46% 84%;
+  --border: 31 50% 62%;
+  --input: 31 50% 62%;
+  --foreground: 6 58% 18%;
+  --muted-foreground: 20 26% 32%;
+  --primary: 342 74% 42%;
+  --primary-foreground: 41 88% 96%;
+  --secondary: 38 62% 88%;
+  --secondary-foreground: 6 58% 18%;
+  --accent: 36 96% 58%;
+  --accent-foreground: 6 58% 18%;
+  --ring: 36 96% 58%;
+  --viz-stop-1: 342 78% 48%;
+  --viz-stop-2: 38 96% 60%;
+  --viz-stop-3: 181 74% 32%;
+  --royal-text-heading: #fff4d4;
+  --royal-text-body: #fbe6c6;
+  --royal-text-muted: #f2cf9e;
+  --royal-accent-warm: #ffc857;
+  color: #fff4d4;
+  background-color: #1f0a24;
+  background-image: none;
+}
+
+.royal-sunset-bg-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 1;
+}
+
+.royal-sunset-bg-scrim {
+  position: absolute;
+  inset: 0;
+  transition: background 420ms ease;
+  background:
+    radial-gradient(ellipse 46% 40% at 14% 0%, rgba(217, 27, 92, 0.28), transparent 64%),
+    radial-gradient(ellipse 42% 38% at 88% 0%, rgba(13, 122, 126, 0.24), transparent 62%),
+    linear-gradient(90deg, rgba(24, 7, 28, 0.68) 0%, rgba(30, 9, 32, 0.34) 44%, rgba(22, 8, 26, 0.12) 76%, rgba(22, 8, 26, 0.26) 100%),
+    linear-gradient(180deg, rgba(24, 8, 30, 0.2) 0%, rgba(24, 8, 30, 0.06) 42%, rgba(22, 7, 24, 0.72) 100%);
+}
+
+/* Theme 2: Festive Bandhani Crimson — Mehrangarh Fort stays visible beneath a warm crimson bandhani glaze */
+.royal-theme[data-theme='bandhani'] {
+  --royal-text-heading: #fff3d6;
+  --royal-text-body: #f8e2bd;
+  --royal-text-muted: #f0d3a8;
+  --royal-accent-warm: #ffd272;
+  color: #fff3d6;
+  background-color: #4f0c11;
+  background-image: none;
+}
+
+.royal-theme[data-theme='bandhani'] .royal-sunset-bg-scrim {
+  background:
+    radial-gradient(ellipse 68% 52% at 15% 4%, rgba(239, 140, 26, 0.24), transparent 60%),
+    radial-gradient(ellipse 62% 54% at 88% 8%, rgba(168, 30, 82, 0.28), transparent 60%),
+    linear-gradient(90deg, rgba(96, 12, 18, 0.74) 0%, rgba(112, 18, 24, 0.44) 48%, rgba(84, 12, 18, 0.28) 100%),
+    linear-gradient(180deg, rgba(92, 12, 18, 0.28) 0%, rgba(92, 12, 18, 0.18) 44%, rgba(62, 7, 12, 0.76) 100%),
+    url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M30 4l26 26-26 26L4 30z' fill='none' stroke='%23f5ce75' stroke-opacity='0.14' stroke-width='1'/%3E%3Ccircle cx='30' cy='30' r='2.1' fill='%23fff2cf' fill-opacity='0.2'/%3E%3Ccircle cx='16' cy='16' r='1.1' fill='%23ef8c1a' fill-opacity='0.22'/%3E%3Ccircle cx='44' cy='44' r='1.1' fill='%23ef8c1a' fill-opacity='0.22'/%3E%3C/svg%3E");
+}
+
+/* Theme 3: Royal Jodhpur Peacock Emerald — Mehrangarh Fort stays visible beneath a jewel-tone emerald glaze */
+.royal-theme[data-theme='emerald'] {
+  --royal-text-heading: #fff4d8;
+  --royal-text-body: #e7f0e6;
+  --royal-text-muted: #d2e4d8;
+  --royal-accent-warm: #ffcb6b;
+  color: #fff4d8;
+  background-color: #0b332f;
+  background-image: none;
+}
+
+.royal-theme[data-theme='emerald'] .royal-sunset-bg-scrim {
+  background:
+    radial-gradient(ellipse 68% 52% at 14% 6%, rgba(239, 140, 26, 0.18), transparent 60%),
+    radial-gradient(ellipse 64% 55% at 86% 6%, rgba(26, 130, 96, 0.28), transparent 58%),
+    linear-gradient(90deg, rgba(11, 56, 50, 0.74) 0%, rgba(15, 68, 60, 0.42) 48%, rgba(10, 50, 45, 0.24) 100%),
+    linear-gradient(180deg, rgba(11, 54, 48, 0.28) 0%, rgba(11, 54, 48, 0.18) 44%, rgba(7, 34, 31, 0.76) 100%),
+    url("data:image/svg+xml,%3Csvg width='68' height='68' viewBox='0 0 68 68' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M34 5l29 29-29 29L5 34z' fill='none' stroke='%23f5ce75' stroke-opacity='0.12' stroke-width='1'/%3E%3Ccircle cx='34' cy='34' r='2.6' fill='%23fdf3de' fill-opacity='0.18' stroke='%23ef8c1a' stroke-opacity='0.22' stroke-width='0.9'/%3E%3C/svg%3E");
+}
+
+/* Scalloped Rajasthani placard aesthetic inspired directly by the prop cards in the template */
+.royal-placard {
+  background: #fdf3de;
+  border: 2px solid #b8291e;
+  box-shadow:
+    inset 0 0 0 2px #f2be54,
+    0 6px 16px rgba(82, 18, 18, 0.14);
+  color: #5b1114;
+}
+
+.royal-heading-ink {
+  color: var(--royal-text-heading, #5b1114);
+}
+
+.royal-body-ink {
+  color: var(--royal-text-body, #4a2a1d);
+}
+
+.royal-muted-ink {
+  color: var(--royal-text-muted, #67432a);
+}
+
+.royal-warm-ink {
+  color: var(--royal-accent-warm, #b8291e);
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.royal-gold-divider {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  color: #b2822c;
+}
+
+.royal-gold-divider::before,
+.royal-gold-divider::after {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(196, 152, 74, 0.6), transparent);
+  content: '';
+}
+
+.royal-glass-card {
+  background: linear-gradient(155deg, rgba(255, 250, 238, 0.96), rgba(246, 231, 202, 0.92));
+  backdrop-filter: blur(14px);
+  border: 1.5px solid rgba(242, 196, 100, 0.9);
+  box-shadow:
+    0 24px 65px rgba(18, 4, 24, 0.34),
+    0 0 32px rgba(255, 184, 77, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.92);
+}
+
+.royal-lantern-sway {
+  transform-origin: top center;
+  animation: lantern-sway 4.2s ease-in-out infinite;
+}
+
+@keyframes lantern-sway {
+  0%, 100% { transform: rotate(-2.4deg); }
+  50% { transform: rotate(2.4deg); }
+}
+
+.royal-shimmer-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.royal-shimmer-btn::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgba(255, 234, 178, 0.24) 50%, transparent 70%);
+  transform: translateX(-110%);
+  transition: transform 650ms cubic-bezier(0.2, 0.7, 0.2, 1);
+  content: '';
+  pointer-events: none;
+}
+
+.royal-shimmer-btn:hover::after {
+  transform: translateX(110%);
+}
+
+.royal-avatar-float {
+  animation: royal-gentle-float 4.8s ease-in-out infinite;
+}
+
+@keyframes royal-gentle-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+.royal-conversation-shell {
+  background: transparent;
+}
+
+.royal-conversation-header {
+  background: linear-gradient(112deg, #4b0d19 0%, #8c191d 52%, #591121 100%);
+}
+
+.royal-conversation-header::after {
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #f0d58c 18%, #bd9140 50%, #f0d58c 82%, transparent);
+  content: '';
+}
+
+.royal-conversation-stage {
+  animation: royal-rise 520ms cubic-bezier(.2,.7,.2,1) both;
+}
+
+.royal-controls {
+  animation: royal-rise 600ms 100ms cubic-bezier(.2,.7,.2,1) both;
+}
+
+.royal-visualizer {
+  min-height: 15rem;
+}
+
+.saathi-avatar-card {
+  position: relative;
+  display: flex;
+  width: min(100%, 28rem);
+  max-height: 100%;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  overflow: hidden;
+  border: 1.5px solid #d9b968;
+  border-radius: 2rem;
+  background:
+    radial-gradient(ellipse at 50% 34%, rgba(255,255,255,.92), transparent 62%),
+    linear-gradient(155deg, #fffaf0 0%, #f5e5c7 100%);
+  box-shadow:
+    0 24px 65px rgba(93, 34, 42, .13),
+    inset 0 1px 0 rgba(255, 255, 255, .9);
+}
+
+.saathi-avatar-card::before {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+  bottom: 0.7rem;
+  left: 0.7rem;
+  border: 1px dashed rgba(196, 152, 74, 0.38);
+  border-radius: 1.55rem;
+  pointer-events: none;
+  content: '';
+}
+
+.saathi-avatar-status-chip {
+  position: relative;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 1.15rem;
+  padding: 0.32rem 0.9rem;
+  border: 1px solid rgba(212, 177, 99, 0.72);
+  border-radius: 9999px;
+  background: rgba(255, 252, 245, 0.92);
+  box-shadow: 0 3px 12px rgba(93, 34, 42, 0.08);
+  color: #6b2a32;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.saathi-avatar-status-chip.is-speaking {
+  border-color: #4f8c5b;
+  background: #eff9f0;
+  color: #215730;
+}
+
+.saathi-avatar-status-chip.is-listening {
+  border-color: #3f7aa8;
+  background: #eef6fc;
+  color: #1f4f75;
+}
+
+.saathi-avatar-status-chip.is-thinking {
+  border-color: #cf9c3a;
+  background: #fff7e2;
+  color: #7c5412;
+}
+
+.saathi-avatar-caption {
+  position: relative;
+  z-index: 3;
+  max-width: calc(100% - 2.5rem);
+  margin: 0.1rem 0 0.7rem;
+  padding: 0.35rem 0.9rem;
+  border: 1px solid rgba(226, 200, 141, 0.7);
+  border-radius: 9999px;
+  background: rgba(255, 253, 248, 0.9);
+  color: #5a262c;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: center;
+  box-shadow: 0 4px 12px rgba(93, 34, 42, 0.06);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.saathi-avatar-art {
+  position: relative;
+  display: grid;
+  width: 100%;
+  flex: 1;
+  place-items: center;
+  padding: 1.25rem 1.25rem .75rem;
+  isolation: isolate;
+}
+
+.saathi-avatar-aura {
+  position: absolute;
+  z-index: 0;
+  top: 50%;
+  left: 50%;
+  width: 20rem;
+  height: 20rem;
+  margin-top: -10rem;
+  margin-left: -10rem;
+  border: 1.5px solid rgba(190, 143, 57, .55);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(233, 206, 143, .42), rgba(255, 255, 255, .12) 65%, transparent 72%);
+  box-shadow: 0 0 0 .85rem rgba(255, 255, 255, .2), 0 0 28px rgba(201, 147, 52, .22);
+  transition: opacity 120ms ease, transform 75ms ease-out;
+  pointer-events: none;
+}
+
+.saathi-avatar-vector-frame {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  width: min(100%, 20rem, 42vh);
+  aspect-ratio: 1 / 1;
+  place-items: flex-end center;
+  overflow: hidden;
+  border: 3.5px solid #d4b163;
+  border-radius: 42% 42% 1.65rem 1.65rem;
+  background: radial-gradient(circle at 50% 38%, #ffffff 0%, #fffaf0 60%, #f6e7c9 100%);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 249, 232, .75),
+    0 14px 28px rgba(91, 38, 37, .14);
+}
+
+.saathi-avatar-svg {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.saathi-avatar-footer {
+  z-index: 3;
+  display: flex;
+  width: calc(100% - 2rem);
+  align-items: center;
+  gap: .8rem;
+  margin-bottom: 1rem;
+  padding: .85rem 1rem;
+  border: 1px solid #e7d3a7;
+  border-radius: 1rem;
+  background: rgba(255, 253, 247, .9);
+  box-shadow: 0 4px 16px rgba(96, 57, 35, .07);
+  backdrop-filter: blur(8px);
+}
+
+.saathi-avatar-live-dot {
+  width: .7rem;
+  height: .7rem;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #b58a3a;
+  box-shadow: 0 0 0 4px rgba(181, 138, 58, .15);
+  transition: background-color 180ms ease, box-shadow 180ms ease;
+}
+
+.saathi-avatar-live-dot.is-speaking {
+  background: #3d7a4c;
+  box-shadow: 0 0 0 4px rgba(61, 122, 76, .2);
+}
+
+.saathi-avatar-live-dot.is-listening {
+  background: #2f6c9e;
+  box-shadow: 0 0 0 4px rgba(47, 108, 158, .2);
+}
+
+.saathi-avatar-equalizer {
+  display: flex;
+  height: 1.6rem;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+}
+
+.saathi-avatar-equalizer span {
+  width: 3px;
+  border-radius: 999px;
+  background: linear-gradient(to top, #7b2430, #d4a64a);
+  transform-origin: center;
+  transition: transform 65ms ease-out, opacity 65ms ease-out;
+}
+
+/* Rich theatrical red velvet drapes with sweeping golden spotlights (immediate on frame 0). */
+/* Stays drawn while "पधारो सा, खम्मा घणी!" speaks, then parts on data-phase="opening". */
+.royal-curtain-overlay {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: auto;
+  background: transparent;
+}
+
+.royal-curtain-overlay[data-phase='opening'] {
+  pointer-events: none;
+  animation: curtain-fade 3.05s ease-out forwards;
+}
+
+.royal-curtain-sparkles {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.royal-curtain-sparkles span {
+  position: absolute;
+  bottom: -12px;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: radial-gradient(circle, #fff8d6 0%, #ffc84a 52%, transparent 78%);
+  box-shadow: 0 0 12px rgba(255, 206, 92, 0.9), 0 0 24px rgba(255, 140, 40, 0.55);
+  animation: royal-spark-rise 2.9s ease-out infinite;
+  opacity: 0;
+}
+
+.royal-curtain-sparkles span:nth-child(even) {
+  width: 6px;
+  height: 6px;
+  background: radial-gradient(circle, #fff4d6 0%, #ff8a3d 60%, transparent 80%);
+  box-shadow: 0 0 10px rgba(255, 130, 56, 0.85);
+}
+
+@keyframes royal-spark-rise {
+  0% { transform: translateY(0) scale(0.5); opacity: 0; }
+  18% { opacity: 1; }
+  72% { opacity: 0.9; }
+  100% { transform: translateY(-92vh) translateX(28px) scale(1.25); opacity: 0; }
+}
+
+.royal-curtain-overlay[data-phase='opening'] .royal-curtain-sparkles span {
+  animation-duration: 2.4s;
+  animation-iteration-count: 1;
+}
+
+.royal-curtain-backdrop {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 38% 72% at 50% 42%, rgba(255, 200, 92, 0.32), rgba(140, 32, 18, 0.12) 55%, rgba(12, 3, 6, 0.72) 100%);
+  opacity: 1;
+}
+
+.royal-curtain-overlay[data-phase='opening'] .royal-curtain-backdrop {
+  animation: spotlight-fade 2.5s ease-out forwards;
+}
+
+.royal-curtain-spotlight-left,
+.royal-curtain-spotlight-right {
+  position: absolute;
+  z-index: 2;
+  top: -12%;
+  width: 56%;
+  height: 125%;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  opacity: 0.78;
+}
+
+.royal-curtain-overlay[data-phase='opening'] .royal-curtain-spotlight-left {
+  animation: spotlight-sweep-left 2.65s ease-out forwards;
+}
+
+.royal-curtain-overlay[data-phase='opening'] .royal-curtain-spotlight-right {
+  animation: spotlight-sweep-right 2.65s ease-out forwards;
+}
+
+@keyframes spotlight-sweep-left {
+  0% { opacity: 0.92; transform: rotate(0deg) scale(1); }
+  55% { opacity: 1; transform: rotate(-14deg) scale(1.12); }
+  100% { opacity: 0; transform: rotate(-24deg) scale(1.2); }
+}
+
+@keyframes spotlight-sweep-right {
+  0% { opacity: 0.92; transform: rotate(0deg) scale(1); }
+  55% { opacity: 1; transform: rotate(14deg) scale(1.12); }
+  100% { opacity: 0; transform: rotate(24deg) scale(1.2); }
+}
+
+.royal-curtain-spotlight-left {
+  left: -8%;
+  background: linear-gradient(128deg, rgba(255, 224, 138, 0.42) 0%, rgba(255, 178, 72, 0.14) 36%, transparent 66%);
+}
+
+.royal-curtain-spotlight-right {
+  right: -8%;
+  background: linear-gradient(232deg, rgba(255, 224, 138, 0.42) 0%, rgba(255, 178, 72, 0.14) 36%, transparent 66%);
+}
+
+.royal-curtain-left,
+.royal-curtain-right {
+  position: absolute;
+  z-index: 3;
+  top: 0;
+  bottom: 0;
+  width: 50.15%;
+  background-color: #6b0816;
+  background-image:
+    linear-gradient(180deg, rgba(25, 2, 6, 0.55) 0%, rgba(155, 18, 36, 0.08) 28%, rgba(255, 204, 112, 0.12) 56%, rgba(22, 2, 6, 0.6) 100%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(28, 2, 7, 0.62) 0px,
+      rgba(130, 12, 28, 0.25) 18px,
+      rgba(205, 38, 56, 0.28) 38px,
+      rgba(105, 8, 22, 0.35) 56px,
+      rgba(24, 1, 6, 0.58) 76px
+    );
+  box-shadow:
+    inset 0 0 110px rgba(18, 1, 5, 0.68),
+    0 0 60px rgba(0, 0, 0, 0.65);
+}
+
+.royal-curtain-overlay[data-phase='opening'] .royal-curtain-left,
+.royal-curtain-overlay[data-phase='opening'] .royal-curtain-right {
+  animation-duration: 2.75s;
+  animation-delay: 0s;
+  animation-timing-function: cubic-bezier(0.62, 0.04, 0.18, 1);
+  animation-fill-mode: forwards;
+}
+
+.royal-curtain-left {
+  left: 0;
+  border-right: 5px solid #e6b858;
+  box-shadow:
+    inset -28px 0 48px rgba(255, 198, 92, 0.18),
+    inset 0 0 110px rgba(18, 1, 5, 0.68),
+    10px 0 40px rgba(0, 0, 0, 0.5);
+  transform-origin: left top;
+}
+
+.royal-curtain-overlay[data-phase='opening'] .royal-curtain-left {
+  animation-name: velvet-left-part;
+}
+
+.royal-curtain-right {
+  right: 0;
+  border-left: 5px solid #e6b858;
+  box-shadow:
+    inset 28px 0 48px rgba(255, 198, 92, 0.18),
+    inset 0 0 110px rgba(18, 1, 5, 0.68),
+    -10px 0 40px rgba(0, 0, 0, 0.5);
+  transform-origin: right top;
+}
+
+.royal-curtain-overlay[data-phase='opening'] .royal-curtain-right {
+  animation-name: velvet-right-part;
+}
+
+/* Heavy ornate bottom gold fringe on both drapes */
+.royal-curtain-left::after,
+.royal-curtain-right::after {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 18px;
+  background: repeating-linear-gradient(
+    90deg,
+    #d49b35 0px,
+    #ffe399 4px,
+    #a87018 7px,
+    transparent 9px
+  );
+  opacity: 0.9;
+  content: '';
+}
+
+.royal-curtain-valance {
+  position: absolute;
+  z-index: 5;
+  top: 0;
+  right: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.2rem;
+  height: 4.5rem;
+  border-bottom: 4px solid #e8bc5c;
+  background-color: #520510;
+  background-image:
+    repeating-linear-gradient(90deg, rgba(22, 1, 5, 0.55) 0 28px, rgba(168, 22, 42, 0.35) 56px, rgba(22, 1, 5, 0.5) 84px);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.55),
+    inset 0 -6px 14px rgba(255, 200, 96, 0.18);
+  color: #ffe399;
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  letter-spacing: 0.14em;
+  text-shadow: 0 2px 12px rgba(255, 184, 77, 0.45);
+}
+
+.royal-curtain-overlay[data-phase='opening'] .royal-curtain-valance {
+  animation: valance-lift 0.85s 1.85s ease-in forwards;
+}
+
+.royal-curtain-center {
+  position: absolute;
+  z-index: 6;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 1.15rem 2.4rem;
+  transform: translate(-50%, -50%);
+  border: 2px solid #f5ce75;
+  border-radius: 999px;
+  background: radial-gradient(circle, rgba(102, 10, 24, 0.94), rgba(46, 3, 12, 0.96));
+  box-shadow:
+    0 0 48px rgba(255, 198, 86, 0.45),
+    inset 0 0 0 3px rgba(245, 206, 117, 0.25);
+  color: #fff2c6;
+  text-align: center;
+  transition: transform 220ms ease, box-shadow 220ms ease;
+}
+
+.royal-curtain-center-title {
+  font-family: var(--font-display);
+  font-size: clamp(1.7rem, 5vw, 3rem);
+  letter-spacing: 0.08em;
+  line-height: 1.1;
+  text-shadow: 0 2px 20px rgba(255, 188, 72, 0.65);
+}
+
+.royal-curtain-center[data-speaking='true'] {
+  animation: curtain-medallion-pulse 1.1s ease-in-out infinite;
+}
+
+.royal-curtain-overlay[data-phase='opening'] .royal-curtain-center {
+  animation: curtain-title-grand 1.8s 0.2s ease-out forwards;
+}
+
+.royal-curtain-creator {
+  position: absolute;
+  z-index: 6;
+  bottom: clamp(4.75rem, 11vh, 7.5rem);
+  left: 50%;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.65rem 1.75rem;
+  transform: translateX(-50%);
+  border: 1.5px solid rgba(245, 206, 117, 0.78);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(84, 7, 18, 0.9), rgba(40, 3, 10, 0.94));
+  box-shadow:
+    0 10px 30px rgba(0, 0, 0, 0.48),
+    0 0 28px rgba(255, 198, 86, 0.26),
+    inset 0 1px 0 rgba(255, 232, 168, 0.35);
+  text-align: center;
+  pointer-events: none;
+}
+
+.royal-curtain-creator-kicker {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #f5d27a;
+}
+
+.royal-curtain-creator-name {
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 2.6vw, 1.55rem);
+  letter-spacing: 0.06em;
+  line-height: 1.15;
+  color: #fff6dc;
+  text-shadow: 0 2px 14px rgba(255, 194, 78, 0.52);
+}
+
+.royal-curtain-overlay[data-phase='opening'] .royal-curtain-creator {
+  animation: curtain-creator-exit 1.45s 0.45s ease-out forwards;
+}
+
+@keyframes curtain-creator-exit {
+  0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, 14px) scale(0.96); }
+}
+
+@keyframes curtain-title-grand {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.96); }
+  22% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  65% { opacity: 1; transform: translate(-50%, -50%) scale(1.02); }
+  100% { opacity: 0; transform: translate(-50%, -58%) scale(1.12); }
+}
+
+.royal-curtain-wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 16px;
+}
+
+.royal-curtain-wave span {
+  display: block;
+  width: 3px;
+  height: 100%;
+  border-radius: 999px;
+  background: #ffe08a;
+  animation: curtain-wave-bar 0.72s ease-in-out infinite;
+}
+
+.royal-curtain-wave span:nth-child(2) { animation-delay: 0.14s; }
+.royal-curtain-wave span:nth-child(3) { animation-delay: 0.28s; }
+.royal-curtain-wave span:nth-child(4) { animation-delay: 0.42s; }
+.royal-curtain-wave span:nth-child(5) { animation-delay: 0.2s; }
+
+@keyframes curtain-wave-bar {
+  0%, 100% { transform: scaleY(0.32); opacity: 0.65; }
+  50% { transform: scaleY(1); opacity: 1; }
+}
+
+@keyframes curtain-medallion-pulse {
+  0%, 100% {
+    box-shadow:
+      0 0 42px rgba(255, 198, 86, 0.48),
+      0 0 0 0 rgba(255, 212, 118, 0.35),
+      inset 0 0 0 3px rgba(245, 206, 117, 0.32);
+  }
+  50% {
+    box-shadow:
+      0 0 64px rgba(255, 212, 118, 0.72),
+      0 0 0 14px rgba(255, 212, 118, 0),
+      inset 0 0 0 3px rgba(255, 224, 145, 0.45);
+  }
+}
+
+@keyframes velvet-left-part {
+  0% { transform: translateX(0) skewX(0deg) scaleX(1); }
+  22% { transform: translateX(-8%) skewX(-2deg) scaleX(0.95); }
+  65% { transform: translateX(-68%) skewX(-3.5deg) scaleX(0.84); }
+  100% { transform: translateX(-106%) skewX(-1deg) scaleX(0.76); }
+}
+
+@keyframes velvet-right-part {
+  0% { transform: translateX(0) skewX(0deg) scaleX(1); }
+  22% { transform: translateX(8%) skewX(2deg) scaleX(0.95); }
+  65% { transform: translateX(68%) skewX(3.5deg) scaleX(0.84); }
+  100% { transform: translateX(106%) skewX(1deg) scaleX(0.76); }
+}
+
+@keyframes spotlight-fade {
+  0%, 62% { opacity: 0.85; }
+  100% { opacity: 0; }
+}
+
+@keyframes curtain-fade {
+  0%, 82% { opacity: 1; }
+  100% { opacity: 0; visibility: hidden; }
+}
+
+@keyframes curtain-title {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.96); }
+  55% { opacity: 1; transform: translate(-50%, -50%) scale(1.02); }
+  100% { opacity: 0; transform: translate(-50%, -56%) scale(1.06); }
+}
+
+@keyframes valance-lift {
+  to { transform: translateY(-110%); opacity: 0; }
+}
+
+@keyframes royal-rise {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .royal-curtain-overlay[data-phase='opening'] { animation-duration: .35s; }
+  .royal-curtain-overlay[data-phase='opening'] .royal-curtain-left,
+  .royal-curtain-overlay[data-phase='opening'] .royal-curtain-right { animation-duration: .35s; animation-delay: 0s; }
+  .royal-curtain-overlay[data-phase='opening'] .royal-curtain-center,
+  .royal-curtain-overlay[data-phase='opening'] .royal-curtain-valance { animation-duration: .25s; animation-delay: 0s; }
+  .royal-curtain-center[data-speaking='true'],
+  .royal-curtain-wave span { animation: none !important; }
+  .royal-conversation-stage, .royal-controls { animation: none; }
+  .saathi-avatar-aura, .saathi-avatar-equalizer span { animation: none !important; transition: none !important; }
+}
+
+/* --- Entry animations --- */
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 300ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-fade-up-d1 { animation-delay: 60ms; }
+.animate-fade-up-d2 { animation-delay: 120ms; }
+.animate-fade-up-d3 { animation-delay: 180ms; }
+
+/* --- MicButtonWithVisualizer: force a true circle ---
+   The parent flex can stretch the <button> unevenly. */
+.conversation-mic-host {
+  flex-shrink: 0;
+}
+.conversation-mic-host > button {
+  aspect-ratio: 1 / 1;
+  width: 3rem;
+  height: 3rem;
+  min-width: 3rem;
+  min-height: 3rem;
+  max-width: 3rem;
+  max-height: 3rem;
+  border-radius: 9999px;
+  padding: 0;
+  box-sizing: border-box;
+  overflow: visible; /* Web Audio bar visualizer in bottom band; avoid clipping */
+}
+@media (min-width: 640px) {
+  .conversation-mic-host > button {
+    width: 3.5rem;
+    height: 3.5rem;
+    min-width: 3.5rem;
+    min-height: 3.5rem;
+    max-width: 3.5rem;
+    max-height: 3.5rem;
+  }
+}
+
+/* Thinking-level step slider (native range, 4 stops). */
+.step-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 1.25rem;
+  background: transparent;
+  cursor: pointer;
+  border-radius: var(--radius);
+}
+.step-slider:disabled { cursor: not-allowed; opacity: 0.5; }
+.step-slider:focus-visible { outline: none; box-shadow: 0 0 0 2px #fffaf0, 0 0 0 4px hsl(var(--ring)); }
+.step-slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 9999px;
+  background: linear-gradient(to right, #741d2b var(--slider-fill, 0%), #e2d1b2 var(--slider-fill, 0%));
+}
+.step-slider::-moz-range-track { height: 6px; border-radius: 9999px; background: #e2d1b2; }
+.step-slider::-moz-range-progress { height: 6px; border-radius: 9999px; background: #741d2b; }
+.step-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 1.2rem;
+  width: 1.2rem;
+  margin-top: -6px;
+  border-radius: 9999px;
+  border: 2.5px solid #741d2b;
+  background: #fffaf0;
+  box-shadow: 0 2px 6px rgba(116, 29, 43, 0.2);
+}
+.step-slider::-moz-range-thumb {
+  height: 1.2rem;
+  width: 1.2rem;
+  border-radius: 9999px;
+  border: 2.5px solid #741d2b;
+  background: #fffaf0;
+  box-shadow: 0 2px 6px rgba(116, 29, 43, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .royal-avatar-float { animation: none !important; }
+  .royal-shimmer-btn::after { display: none; }
+}

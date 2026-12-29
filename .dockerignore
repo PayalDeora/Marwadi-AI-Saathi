@@ -1,0 +1,13 @@
+node_modules
+.next
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.log
+tsconfig.tsbuildinfo
+README.md
+CONTRIBUTING.md
+docs
+scripts

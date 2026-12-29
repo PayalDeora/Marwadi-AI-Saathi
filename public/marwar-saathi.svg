@@ -1,0 +1,47 @@
+﻿<svg xmlns="http://www.w3.org/2000/svg" width="760" height="560" viewBox="0 0 760 560" fill="none">
+  <defs>
+    <linearGradient id="sky" x1="380" y1="0" x2="380" y2="560" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F6EBD8"/><stop offset="1" stop-color="#D8B888"/>
+    </linearGradient>
+    <linearGradient id="fort" x1="564" y1="100" x2="586" y2="358" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#CF9360"/><stop offset="1" stop-color="#A7643F"/>
+    </linearGradient>
+    <linearGradient id="coat" x1="230" y1="350" x2="465" y2="560" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#7C2633"/><stop offset="1" stop-color="#551421"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h760v560H0z"/>
+  <circle cx="128" cy="117" r="53" fill="#E7B969" opacity=".58"/>
+  <circle cx="128" cy="117" r="72" stroke="#FFF8E9" stroke-opacity=".6" stroke-width="2"/>
+  <path d="M0 300c116-20 176-1 268-25 108-28 170-12 268 3 84 12 148-7 224-24v197H0V300Z" fill="#C99C6C" opacity=".35"/>
+  <!-- Mehrangarh-inspired fort silhouette -->
+  <path d="M431 251h30v-31h20v31h27v-57h19v-31h19v31h18v-45h20v-28h17v28h18v-46h20v46h19v31h17v71h25v157H431V251Z" fill="url(#fort)"/>
+  <path d="M431 251h30v-31h20v31h27v-57h19v-31h19v31h18v-45h20v-28h17v28h18v-46h20v46h19v31h17v71h25" stroke="#8F5439" stroke-width="5" stroke-linejoin="round"/>
+  <path d="M451 274h17v41h-17zm42 0h17v41h-17zm42-25h17v40h-17zm44-27h17v40h-17zm43-26h17v40h-17zm43 52h17v40h-17z" fill="#F0D8B7" opacity=".72"/>
+  <path d="M0 391c122-35 223-27 319-10 108 19 264-6 441-37v216H0V391Z" fill="#D5AF7F"/>
+  <path d="M0 420c160-25 281-9 379 4 116 15 237-13 381-38" stroke="#B77E55" stroke-opacity=".5" stroke-width="3"/>
+  <!-- A friendly elder in a traditional safa -->
+  <path d="M187 560c10-92 36-151 98-183 32-17 73-24 112-20 49 5 89 26 114 61 25 35 39 83 43 142H187Z" fill="url(#coat)"/>
+  <path d="M261 393c19 35 45 59 76 59 34 0 63-26 80-62l30 20c-16 67-54 111-110 111-55 0-94-43-112-104l36-24Z" fill="#F8F0DF"/>
+  <path d="M318 428h40l20 132h-82l22-132Z" fill="#D8AD68"/>
+  <path d="M309 439h58v11h-58zm-5 27h68v9h-68zm-5 27h77v9h-77z" fill="#B8844E" opacity=".75"/>
+  <path d="M300 307c0-53 34-91 82-91s83 38 83 91v44c0 59-37 101-83 101-45 0-82-42-82-101v-44Z" fill="#B96F4C"/>
+  <path d="M308 314c13 7 29 10 46 9 34-1 61-17 78-41 9 18 18 31 31 40v27c0 53-34 91-81 91-44 0-78-38-78-91l4-35Z" fill="#D58B60"/>
+  <!-- moustache and kindly expression -->
+  <path d="M340 345c9-7 18-6 25 1 8 7 17 8 26 0 8-7 17-8 26-1-3 18-17 27-38 27s-35-9-39-27Z" fill="#6E4438"/>
+  <path d="M337 321c9-8 19-8 29-2m31 0c10-6 20-6 29 2" stroke="#674538" stroke-width="5" stroke-linecap="round"/>
+  <path d="M350 324h1m46 0h1" stroke="#3E302D" stroke-width="6" stroke-linecap="round"/>
+  <path d="M374 326c-2 12-5 20-2 24 2 3 7 4 11 2" stroke="#9B5B44" stroke-width="3" stroke-linecap="round"/>
+  <path d="M351 385c14 10 32 10 47-1" stroke="#8D4E41" stroke-width="3" stroke-linecap="round"/>
+  <path d="M295 302c0-66 36-109 93-109 39 0 72 21 84 60 6 21 1 46-7 62-13-11-24-29-31-46-22 20-58 33-100 33-12 0-25-1-39-4v4Z" fill="#6F1D2B"/>
+  <path d="M300 253c34-37 95-45 145-21 15 7 26 17 32 29-32-14-61-14-87-3-29 12-60 15-90 8v-13Z" fill="#9A3442"/>
+  <path d="M316 220c22-24 55-37 86-34 28 2 51 16 65 38-29-13-57-14-83-7-22 6-44 8-68 3Z" fill="#E3B65F"/>
+  <path d="M304 247c40 17 88 11 122-8 17-10 32-10 52-2" stroke="#F0CF88" stroke-width="8" stroke-linecap="round"/>
+  <path d="M305 258c42 17 94 11 127-7 17-9 30-9 45-3" stroke="#D69B4E" stroke-width="7" stroke-linecap="round"/>
+  <path d="M310 273c40 14 82 8 111-7 17-9 32-10 49-4" stroke="#F0CF88" stroke-width="7" stroke-linecap="round"/>
+  <path d="M217 431c28-30 57-43 90-48l30 39-38 138H187c5-47 9-88 30-129Z" fill="#762330"/>
+  <path d="M486 431c-24-30-55-43-87-48l-30 39 38 138h115c-6-47-15-91-36-129Z" fill="#66202C"/>
+  <path d="M318 391c18 20 38 31 59 31 24 0 47-13 64-35" stroke="#FFF8E8" stroke-width="8" stroke-linecap="round"/>
+  <path d="M202 560c4-31 11-60 20-84m264 84c-5-31-12-60-22-84" stroke="#D6B277" stroke-width="3" stroke-linecap="round" opacity=".75"/>
+</svg>
+
