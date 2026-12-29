@@ -1,9 +1,11 @@
 # AI Saathi — Hathai Ram & Gyanu Bai
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-marwadi--ai--saathi.vercel.app-8C191D?style=for-the-badge&logo=vercel)](https://marwadi-ai-saathi.vercel.app)
+
 > **खम्मा घणी सा! पधारो म्हारे मारवाड़!**
 > A royal Rajasthani real-time voice AI experience featuring **Hathai Ram** and **Gyanu Bai** — two authentic Jodhpuri Marwadi AI companions with 60fps lip-sync avatars, live Google Search–grounded web research, and a glowing Mehrangarh Fort interface.
 
-*Crafted with pride by **Payal Deora**.*
+**Live Site:** [https://marwadi-ai-saathi.vercel.app](https://marwadi-ai-saathi.vercel.app) · *Crafted with pride by **Payal Deora**.*
 
 ---
 
