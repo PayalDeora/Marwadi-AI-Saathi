@@ -1,5 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { SaathiLanguage, SaathiVoice } from '@/types/conversation';
+import {
+  checkRateLimit,
+  getCachedValue,
+  getClientIp,
+  getRotatedKeys,
+  getWebSearchApiKeys,
+  isQuotaOrRateLimitError,
+  setCachedValue,
+} from '@/lib/api-resilience';
 
 type GroundingChunk = {
   web?: {
@@ -32,8 +41,9 @@ export type WebResearchSource = {
   url: string;
 };
 
-const RESEARCH_MODEL = 'gemini-2.5-flash';
+const RESEARCH_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'] as const;
 const MAX_QUERY_LENGTH = 500;
+const SEARCH_CACHE_TTL_MS = 5 * 60_000;
 
 function isSafeHttpUrl(raw: string): boolean {
   try {
@@ -57,8 +67,8 @@ function politeSafetyRefusal(language: SaathiLanguage, voice: SaathiVoice): stri
 
 export async function POST(request: NextRequest) {
   try {
-    const apiKey = process.env.GOOGLE_API_KEY;
-    if (!apiKey) {
+    const apiKeys = getRotatedKeys(getWebSearchApiKeys());
+    if (apiKeys.length === 0) {
       return NextResponse.json(
         { error: 'GOOGLE_API_KEY is not configured on the server.' },
         { status: 500 },
@@ -86,6 +96,33 @@ export async function POST(request: NextRequest) {
     const voice: SaathiVoice = body.voice === 'female' ? 'female' : 'male';
     const personaName = voice === 'female' ? 'Gyanu Bai (ज्ञानू बाई)' : 'Hathai Ram (हथाई राम)';
 
+    // Return instant cached answer for repeated questions (zero API quota used).
+    const cacheKey = `${language}:${voice}:${query.toLowerCase()}`;
+    const cached = getCachedValue<{
+      answer: string;
+      sources: WebResearchSource[];
+      webSearchQueries: string[];
+      blocked: boolean;
+    }>(cacheKey);
+    if (cached) {
+      return NextResponse.json({ ...cached, cached: true });
+    }
+
+    // Gentle anti-bot burst limit (15 searches/min per IP).
+    const ip = getClientIp(request.headers);
+    const rate = checkRateLimit(`research:${ip}`, 15, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          error: `थोड़ो सबर राखो सा — कृपया ${rate.retryAfterSec} सेकंड बाद फिर खोजें।`,
+        },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(rate.retryAfterSec) },
+        },
+      );
+    }
+
     const langHint =
       language === 'marwadi'
         ? 'Reply in clear, easy-to-read Hindi/Hinglish with a light warm Jodhpuri Marwadi intro and outro (using "सा", "हुकुम", "केड़ो", never "कैसो"). Keep facts crystal clear.'
@@ -99,40 +136,65 @@ export async function POST(request: NextRequest) {
       'Never invent facts or URLs. Rely on verified search results.',
     ].join('\n');
 
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${RESEARCH_MODEL}:generateContent`;
-    const geminiResponse = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': apiKey,
+    const payloadBody = JSON.stringify({
+      system_instruction: {
+        parts: [{ text: systemInstruction }],
       },
-      body: JSON.stringify({
-        system_instruction: {
-          parts: [{ text: systemInstruction }],
+      contents: [
+        {
+          role: 'user',
+          parts: [{ text: query }],
         },
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: query }],
-          },
-        ],
-        tools: [{ google_search: {} }],
-        safetySettings: [
-          { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-          { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-        ],
-      }),
+      ],
+      tools: [{ google_search: {} }],
+      safetySettings: [
+        { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+        { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_LOW_AND_ABOVE' },
+        { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+        { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+      ],
     });
 
-    const data = (await geminiResponse.json()) as GeminiGenerateResponse;
+    let data: GeminiGenerateResponse | null = null;
+    let lastStatus = 502;
+    let lastErrMsg = '';
 
-    if (!geminiResponse.ok) {
-      console.error('Web research API error:', data.error?.message ?? geminiResponse.status);
+    outer: for (const model of RESEARCH_MODELS) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      for (const apiKey of apiKeys) {
+        const geminiResponse = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: payloadBody,
+        });
+
+        const parsed = (await geminiResponse.json().catch(() => ({}))) as GeminiGenerateResponse;
+        if (geminiResponse.ok) {
+          data = parsed;
+          break outer;
+        }
+
+        lastStatus = geminiResponse.status;
+        lastErrMsg = parsed.error?.message ?? String(geminiResponse.status);
+        console.warn(`[web-research] ${model} failed (${geminiResponse.status}): ${lastErrMsg}`);
+        if (!isQuotaOrRateLimitError(geminiResponse.status, lastErrMsg)) {
+          break outer;
+        }
+      }
+    }
+
+    if (!data) {
+      const isQuota = isQuotaOrRateLimitError(lastStatus, lastErrMsg);
       return NextResponse.json(
-        { error: data.error?.message ?? 'Live web search is temporarily unavailable.' },
-        { status: 502 },
+        {
+          error: isQuota
+            ? 'अभी वेब खोज पर बहुत भीड़ है सा — कृपया 1 मिनट बाद फिर प्रयास करें।'
+            : lastErrMsg || 'Live web search is temporarily unavailable.',
+        },
+        { status: isQuota ? 429 : 502 },
       );
     }
 
@@ -170,12 +232,15 @@ export async function POST(request: NextRequest) {
       if (sources.length >= 6) break;
     }
 
-    return NextResponse.json({
+    const resultPayload = {
       answer,
       sources,
       webSearchQueries: candidate.groundingMetadata?.webSearchQueries ?? [],
       blocked: false,
-    });
+    };
+    setCachedValue(cacheKey, resultPayload, SEARCH_CACHE_TTL_MS);
+
+    return NextResponse.json(resultPayload);
   } catch (error) {
     console.error('Unexpected web research error:', error);
     return NextResponse.json(

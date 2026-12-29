@@ -43,7 +43,11 @@ export function getConversationIssueSeverity(
 
   if (
     code === '429' ||
+    code === '1011' ||
     msg.includes('rate limit') ||
+    msg.includes('exceeded your current quota') ||
+    msg.includes('resource_exhausted') ||
+    msg.includes('quota') ||
     msg.includes('timeout') ||
     code === '408' ||
     code === '409'
@@ -58,6 +62,15 @@ export function getConversationIssueSeverity(
 function getNormalizedMessage(issue: ConnectionIssue): string {
   const lowered = issue.message.toLowerCase();
   const code = getEffectiveIssueCode(issue).toLowerCase();
+
+  if (
+    code === '1011' ||
+    lowered.includes('exceeded your current quota') ||
+    lowered.includes('resource_exhausted') ||
+    lowered.includes('all voice lines are busy')
+  ) {
+    return 'Voice service is momentarily busy due to high demand (quota limit). Switching models automatically or try again shortly.';
+  }
 
   if (code === '1008' || lowered.includes('api key not valid')) {
     return 'Google rejected the Gemini API key (WebSocket 1008).';
@@ -80,6 +93,14 @@ function getCta(issue: ConnectionIssue): string | null {
 
   if (code === '1008' || msg.includes('api key not valid')) {
     return 'Replace GOOGLE_API_KEY with a valid Google AI Studio key, then restart the app.';
+  }
+
+  if (
+    code === '1011' ||
+    msg.includes('exceeded your current quota') ||
+    msg.includes('resource_exhausted')
+  ) {
+    return 'Add billing/backup key (GOOGLE_API_KEY_BACKUP) for higher live-voice capacity, or use Live Web Search meanwhile.';
   }
 
   if (msg.includes('http 401') || code === '401') return 'Verify provider API key.';

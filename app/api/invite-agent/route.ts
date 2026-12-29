@@ -13,6 +13,13 @@ import { ClientStartRequest, AgentResponse, type SaathiLanguage } from '@/types/
 import { DEFAULT_AGENT_UID } from '@/lib/agora';
 import { getSaathiGreeting, getSaathiInstructions, SAATHI_VOICES } from '@/lib/agent-persona';
 import {
+  checkRateLimit,
+  getClientIp,
+  getGoogleApiKeys,
+  getRotatedKeys,
+  isQuotaOrRateLimitError,
+} from '@/lib/api-resilience';
+import {
   DEFAULT_MODEL,
   GEMINI_LIVE_1_MODEL,
   GEMINI_LIVE_DUPLEX_1_MODEL,
@@ -72,6 +79,25 @@ export async function POST(request: NextRequest) {
     // with a clear error message rather than a silent failure.
     const appId = requireEnv('NEXT_PUBLIC_AGORA_APP_ID');
     const appCertificate = requireEnv('NEXT_AGORA_APP_CERTIFICATE');
+    const apiKeys = getRotatedKeys(getGoogleApiKeys());
+    if (apiKeys.length === 0) {
+      throw new Error('Missing required environment variable: GOOGLE_API_KEY');
+    }
+
+    // Gentle anti-bot burst guard (never interrupts active calls or normal users).
+    const ip = getClientIp(request.headers);
+    const rate = checkRateLimit(`invite:${ip}`, 8, 60_000);
+    if (!rate.allowed) {
+      return NextResponse.json(
+        {
+          error: `थोड़ो सबर राखो सा — बहुत तेज़ कोशिश हो रही है। ${rate.retryAfterSec} सेकंड बाद फिर प्रयास करें।`,
+        },
+        {
+          status: 429,
+          headers: { 'Retry-After': String(rate.retryAfterSec) },
+        },
+      );
+    }
 
     if (!channel_name || !requester_id) {
       return NextResponse.json(
@@ -118,66 +144,106 @@ export async function POST(request: NextRequest) {
       appCertificate,
     });
 
-    // Pipeline: one Gemini Live MLLM (ASR + LLM + TTS).
-    // The request is the SDK's GA Gemini MLLM body plus RTM, the metrics and
-    // error parameters, the transcribe flags, a
-    // system prompt (`mllm.params.instructions`), a greeting
-    // (`mllm.greeting_message`), so the agent speaks first, and the optional
-    // thinking level (`mllm.params.thinking_level`, omitted when unset), the
-    // selected voice, and hi-IN voice language conditioning. The route adds no VAD override, idle timeout, or failure
-    // message, so Gemini Live Duplex 1 (English only, server VAD only, no text
-    // input or history, prebuilt voices only) gets no setting it does not support. The persona goes on the vendor: agent-level `instructions`
-    // applies only to the cascading pipeline.
-    const agent = new Agent({
-      client,
-      // Same as the original recipe: RTM carries transcripts (Agora toolkit),
-      // state, latency metrics, and errors to the browser.
-      parameters: {
-        data_channel: 'rtm',
-        enable_error_message: true, // emits AGENT_ERROR payloads
-        enable_metrics: true, // emits AGENT_METRICS latency payloads
-      },
-    })
-      .withAdvancedFeatures({ enable_rtm: true })
-      .withMllm(
-        selectedModel === GEMINI_LIVE_DUPLEX_1_MODEL
-          ? new GeminiLiveDuplex({
-              apiKey: requireEnv('GOOGLE_API_KEY'),
-              instructions: getSaathiInstructions(language, saathi_voice),
-              greetingMessage: getSaathiGreeting(language, saathi_voice),
-              ...(thinking_level !== undefined && { thinkingLevel: thinking_level }),
-            })
-          : new GeminiLive({
-            apiKey: requireEnv('GOOGLE_API_KEY'),
-            model: SDK_MODELS[selectedModel],
-            // Give both voice choices Indian-language conditioning so the
-            // prompt's conversational Marwadi isn't pushed toward en-US.
-            voice: SAATHI_VOICES[saathi_voice],
-            additionalParams: { language: 'hi-IN' },
-            // Persona (see lib/agent-persona.ts).
-            instructions: getSaathiInstructions(language, saathi_voice),
-            greetingMessage: getSaathiGreeting(language, saathi_voice),
-            ...(thinking_level !== undefined && { thinkingLevel: thinking_level }),
-            // MLLM has no ASR stage, so these flags are the only source of
-            // transcript events for the browser transcript panel.
-            transcribeAgent: true,
-            transcribeUser: true,
-          }),
+    // Seamless key + model failover so temporary quota spikes on one key or
+    // model bucket don't block visitors from starting a conversation.
+    const candidateModels =
+      selectedModel === GEMINI_LIVE_DUPLEX_1_MODEL
+        ? [selectedModel]
+        : [
+            selectedModel,
+            ...[GEMINI_38_LIVE_MODEL, GEMINI_4_LIVE_MODEL, GEMINI_LIVE_1_MODEL].filter(
+              (m) => m !== selectedModel,
+            ),
+          ];
+
+    let agentId: string | null = null;
+    let modelUsed = selectedModel;
+    let lastError: unknown = null;
+
+    outer: for (const candidateModel of candidateModels) {
+      const candidateThinking = supportsThinkingLevel(candidateModel)
+        ? thinking_level
+        : undefined;
+
+      for (const apiKey of apiKeys) {
+        try {
+          const agent = new Agent({
+            client,
+            // Same as the original recipe: RTM carries transcripts (Agora toolkit),
+            // state, latency metrics, and errors to the browser.
+            parameters: {
+              data_channel: 'rtm',
+              enable_error_message: true, // emits AGENT_ERROR payloads
+              enable_metrics: true, // emits AGENT_METRICS latency payloads
+            },
+          })
+            .withAdvancedFeatures({ enable_rtm: true })
+            .withMllm(
+              candidateModel === GEMINI_LIVE_DUPLEX_1_MODEL
+                ? new GeminiLiveDuplex({
+                    apiKey,
+                    instructions: getSaathiInstructions(language, saathi_voice),
+                    greetingMessage: getSaathiGreeting(language, saathi_voice),
+                    ...(candidateThinking !== undefined && { thinkingLevel: candidateThinking }),
+                  })
+                : new GeminiLive({
+                    apiKey,
+                    model: SDK_MODELS[candidateModel],
+                    // Give both voice choices Indian-language conditioning so the
+                    // prompt's conversational Marwadi isn't pushed toward en-US.
+                    voice: SAATHI_VOICES[saathi_voice],
+                    additionalParams: { language: 'hi-IN' },
+                    // Persona (see lib/agent-persona.ts).
+                    instructions: getSaathiInstructions(language, saathi_voice),
+                    greetingMessage: getSaathiGreeting(language, saathi_voice),
+                    ...(candidateThinking !== undefined && { thinkingLevel: candidateThinking }),
+                    // MLLM has no ASR stage, so these flags are the only source of
+                    // transcript events for the browser transcript panel.
+                    transcribeAgent: true,
+                    transcribeUser: true,
+                  }),
+            );
+
+          // remoteUids restricts the agent to only process audio from this user
+          const session = agent.createSession({
+            channel: channel_name,
+            agentUid,
+            remoteUids: [requester_id],
+          });
+
+          agentId = await session.start();
+          modelUsed = candidateModel;
+          break outer;
+        } catch (err) {
+          lastError = err;
+          const msg = err instanceof Error ? err.message : String(err);
+          console.warn(`[invite-agent] start failed on ${candidateModel}: ${msg}`);
+          if (!isQuotaOrRateLimitError(null, msg)) {
+            // Non-quota error (e.g., invalid Agora cert or bad channel): try remaining keys once, else stop.
+            if (apiKey === apiKeys[apiKeys.length - 1]) break outer;
+          }
+        }
+      }
+    }
+
+    if (!agentId) {
+      const rawMsg = lastError instanceof Error ? lastError.message : 'Failed to start conversation';
+      const isQuota = isQuotaOrRateLimitError(null, rawMsg);
+      return NextResponse.json(
+        {
+          error: isQuota
+            ? 'अभी साथी से बहुत सारे लोग एक साथ जुड़े हैं — कृपया थोड़ी देर बाद फिर कोशिश करें या "वेब खोज" का उपयोग करें।'
+            : rawMsg,
+        },
+        { status: isQuota ? 429 : 500 },
       );
-
-    // remoteUids restricts the agent to only process audio from this user
-    const session = agent.createSession({
-      channel: channel_name,
-      agentUid,
-      remoteUids: [requester_id],
-    });
-
-    const agentId = await session.start();
+    }
 
     return NextResponse.json({
       agent_id: agentId,
       create_ts: Math.floor(Date.now() / 1000),
       state: 'RUNNING',
+      model_used: modelUsed,
     } as AgentResponse);
   } catch (error) {
     console.error('Error starting conversation:', error);

@@ -24,7 +24,14 @@ import {
 } from 'agora-agent-client-toolkit';
 import { MicButtonWithVisualizer } from 'agora-agent-uikit/rtc';
 import { DEFAULT_AGENT_UID } from '@/lib/agora';
-import { buildModelRequestFields } from '@/lib/gemini-live-models';
+import {
+  GEMINI_38_LIVE_MODEL,
+  GEMINI_4_LIVE_MODEL,
+  GEMINI_LIVE_1_MODEL,
+  GEMINI_LIVE_DUPLEX_1_MODEL,
+  buildModelRequestFields,
+  type SupportedModel,
+} from '@/lib/gemini-live-models';
 import {
   extractTranscriptText,
   getCurrentInProgressMessage,
@@ -101,9 +108,23 @@ function isMllmReceiveLoopTimeout(moduleOrType: string | undefined, message: str
   return (moduleOrType ?? '').toLowerCase() === 'mllm' && /receive loop error/i.test(message ?? '');
 }
 
+function isMllmQuotaError(moduleOrType: string | undefined, message: string | undefined): boolean {
+  const m = (message ?? '').toLowerCase();
+  return (
+    m.includes('exceeded your current quota') ||
+    m.includes('resource_exhausted') ||
+    m.includes('quota') ||
+    m.includes('rate limit') ||
+    (moduleOrType?.toLowerCase() === 'mllm' && m.includes('1011'))
+  );
+}
+
 function formatAgentIssueMessage(moduleOrType: string | undefined, message: string | undefined): string {
   if (isMllmReceiveLoopTimeout(moduleOrType, message)) {
     return 'Gemini Live connection timed out after ~2 min of inactivity. Please end and restart the call to reconnect.';
+  }
+  if (isMllmQuotaError(moduleOrType, message)) {
+    return 'Voice service hit a temporary demand/quota limit. Trying an alternate voice route automatically...';
   }
   return `${moduleOrType ?? 'unknown'}: ${message ?? 'Unknown signaling error'}`;
 }
@@ -133,6 +154,8 @@ export default function ConversationComponent({
   const [showWebResearch, setShowWebResearch] = useState(false);
   const [idleWarningVisible, setIdleWarningVisible] = useState(false);
   const [transcriptStalled, setTranscriptStalled] = useState(false);
+  const [quotaBusyNotice, setQuotaBusyNotice] = useState(false);
+  const [isAutoRetryingModel, setIsAutoRetryingModel] = useState(false);
   const lastActivityMsRef = useRef<number>(0);
   const lastTranscriptUpdateMsRef = useRef<number>(0);
   const lastAudioSpeechMsRef = useRef<number>(0);
@@ -140,6 +163,7 @@ export default function ConversationComponent({
   const rtmDisconnectedRef = useRef(false);
   const fallbackTurnSeqRef = useRef(0);
   const fallbackTurnsRef = useRef<Map<string, TranscriptItem>>(new Map());
+  const triedModelsRef = useRef<Set<SupportedModel>>(new Set([model]));
   const [rtmFallbackTranscript, setRtmFallbackTranscript] = useState<TranscriptItem[]>([]);
 
   // Tracks granular RTC connection state for the status dot.
@@ -175,12 +199,70 @@ export default function ConversationComponent({
     });
   }, []);
 
+  // Silent zero-interruption failover: if the live Gemini model hits a quota error
+  // on connect, try another supported Gemini Live model automatically behind the scenes.
+  const attemptQuotaFailover = useCallback(async () => {
+    if (model === GEMINI_LIVE_DUPLEX_1_MODEL || isAutoRetryingModel) return;
+    const fallbacks: SupportedModel[] = [
+      GEMINI_38_LIVE_MODEL,
+      GEMINI_4_LIVE_MODEL,
+      GEMINI_LIVE_1_MODEL,
+    ];
+    const nextModel = fallbacks.find((candidate) => !triedModelsRef.current.has(candidate));
+    if (!nextModel) {
+      setQuotaBusyNotice(true);
+      return;
+    }
+
+    triedModelsRef.current.add(nextModel);
+    setIsAutoRetryingModel(true);
+    try {
+      const response = await fetch('/api/invite-agent', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          requester_id: String(client.uid),
+          channel_name: agoraData.channel,
+          ...buildModelRequestFields(nextModel, thinkingLevel),
+          saathi_language: saathiLanguage,
+          saathi_voice: saathiVoice,
+        }),
+      });
+      const body = await response.json().catch(() => null);
+      if (response.ok && typeof body?.agent_id === 'string') {
+        console.info(`[AI Saathi] seamlessly switched voice model to ${nextModel}`);
+        setQuotaBusyNotice(false);
+        setConnectionIssues([]);
+        onAgentStarted(body.agent_id);
+        return;
+      }
+      setQuotaBusyNotice(true);
+    } catch {
+      setQuotaBusyNotice(true);
+    } finally {
+      setIsAutoRetryingModel(false);
+    }
+  }, [
+    model,
+    isAutoRetryingModel,
+    client.uid,
+    agoraData.channel,
+    thinkingLevel,
+    saathiLanguage,
+    saathiVoice,
+    onAgentStarted,
+  ]);
+
+  const attemptQuotaFailoverRef = useRef(attemptQuotaFailover);
+  useEffect(() => {
+    attemptQuotaFailoverRef.current = attemptQuotaFailover;
+  }, [attemptQuotaFailover]);
   // Auto-open details panel as soon as a new issue is recorded.
   useEffect(() => {
-    if (connectionIssues.length > 0) {
+    if (connectionIssues.length > 0 && !isAutoRetryingModel && !quotaBusyNotice) {
       setIsConnectionDetailsOpen(true);
     }
-  }, [connectionIssues.length]);
+  }, [connectionIssues.length, isAutoRetryingModel, quotaBusyNotice]);
 
   // StrictMode guard: delay `useJoin`'s ready flag until after the fake-unmount
   // cycle completes. React StrictMode fires cleanup synchronously before any
@@ -333,6 +415,10 @@ export default function ConversationComponent({
         // Agent error: capture raw RTM messages so message.error surfaces even if higher-level events don't.
         ai.on(AgoraVoiceAIEvents.AGENT_ERROR, (agentUserId, error) => {
           console.warn('[AI Saathi agent-error]', agentUserId, error);
+          if (isMllmQuotaError(error.type, error.message)) {
+            void attemptQuotaFailoverRef.current();
+            return;
+          }
           addConnectionIssue({
             id: `${Date.now()}-${agentUserId}-agent-error-${error.code}`,
             source: 'agent',
@@ -419,6 +505,10 @@ export default function ConversationComponent({
 
       if (isRtmMessageErrorPayload(parsed)) {
         const p = parsed;
+        if (isMllmQuotaError(p.module, p.message)) {
+          void attemptQuotaFailoverRef.current();
+          return;
+        }
         addConnectionIssue({
           id: `${Date.now()}-${event.publisher}-rtm-msg-error-${p.code ?? 'unknown'}`,
           source: 'rtm-signaling',
@@ -903,10 +993,40 @@ export default function ConversationComponent({
           <p className="royal-muted-ink text-[11px] font-medium">
             शॉर्टकट: <kbd className="rounded border border-[#d8c094] bg-[#fdf3de] px-1.5 py-0.5 text-[10px] font-bold text-[#6c2632]">M</kbd> से माइक म्यूट/अनम्यूट करें
           </p>
-          {idleWarningVisible && (
+          {idleWarningVisible && !quotaBusyNotice && (
             <p className="rounded-full border border-[#f2c464]/75 bg-[#520d1a]/85 px-3 py-1 text-[11px] font-semibold text-[#ffe8b3] shadow-sm">
               सा, 2 मिनट शांत रहने पर कॉल अपने-आप रुक सकती है — कुछ बोलें या बातचीत समाप्त कर फिर जोड़ें।
             </p>
+          )}
+          {isAutoRetryingModel && (
+            <p className="rounded-full border border-[#f2c464]/80 bg-[#520d1a]/90 px-3.5 py-1.5 text-[11px] font-semibold text-[#ffe8b3] shadow-md">
+              ✦ दूसरी वॉइस लाइन से अपने-आप जोड़ रहे हैं सा…
+            </p>
+          )}
+          {quotaBusyNotice && (
+            <div className="flex flex-wrap items-center justify-center gap-2 rounded-2xl border border-[#e5c579] bg-[#fff8ea]/95 px-3.5 py-2 text-center shadow-lg">
+              <span className="text-xs font-semibold text-[#5c2028]">
+                अभी वॉइस लाइन पर थोड़ी भीड़ है सा — तब तक वेब खोज से पूछें या फिर जुड़ें।
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowWebResearch(true)}
+                className="rounded-lg bg-[#741d2b] px-2.5 py-1 text-[11px] font-bold text-[#fff8eb] transition hover:bg-[#581522]"
+              >
+                वेब खोज खोलें
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  triedModelsRef.current.clear();
+                  setQuotaBusyNotice(false);
+                  void attemptQuotaFailover();
+                }}
+                className="rounded-lg border border-[#d6b779] bg-white px-2.5 py-1 text-[11px] font-bold text-[#5c2028] transition hover:bg-[#fff0d0]"
+              >
+                फिर प्रयास करें
+              </button>
+            </div>
           )}
         </div>
       }
