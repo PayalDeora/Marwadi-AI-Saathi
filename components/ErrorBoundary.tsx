@@ -38,15 +38,23 @@ export class ErrorBoundary extends React.Component<
 
       return (
         // Last-resort recovery UI for client-only conversation failures.
-        <div className="flex flex-col items-center justify-center min-h-[320px] p-8 text-center">
-          <div className="max-w-md">
-            <h2 className="text-lg font-semibold text-destructive mb-4">
+        <div className="flex min-h-[320px] flex-1 flex-col items-center justify-center p-8 text-center">
+          <div className="w-full max-w-md rounded-3xl border-2 border-[#d9b968] bg-[linear-gradient(160deg,#fffdf8,#f5e4c3)] p-7 shadow-[0_24px_60px_rgba(24,6,18,0.42)]">
+            <h2 className="font-display text-2xl text-[#741d2b]">
               Something went wrong
             </h2>
-            <p className="text-muted-foreground text-sm mb-6">
+            <p className="mt-2 text-sm text-[#5c362e]">
               An error occurred while loading the conversation. Please try refreshing the page.
             </p>
-            <Button onClick={() => window.location.reload()}>
+            {this.state.error?.message && (
+              <pre className="mt-4 max-h-32 overflow-auto rounded-xl border border-[#e3b2ac] bg-[#fdf0ee] p-3 text-left font-mono text-xs text-[#8a231c] whitespace-pre-wrap break-words">
+                {this.state.error.message}
+              </pre>
+            )}
+            <Button
+              className="mt-5 bg-[#741d2b] text-[#fff8eb] hover:bg-[#581522]"
+              onClick={() => window.location.reload()}
+            >
               Refresh Page
             </Button>
           </div>
