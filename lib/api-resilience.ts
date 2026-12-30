@@ -34,6 +34,11 @@ export function getGoogleApiKeys(): string[] {
 
   push(process.env.GOOGLE_API_KEY);
   push(process.env.GOOGLE_API_KEY_BACKUP);
+  push(process.env.GOOGLE_API_KEY_BACKUP_1);
+  push(process.env.GOOGLE_API_KEY_BACKUP_2);
+  push(process.env.GOOGLE_API_KEY_BACKUP_3);
+  push(process.env['GOOGLE_API_KEY_BACKUP-1']);
+  push(process.env['GOOGLE_API_KEY_BACKUP-2']);
   push(process.env.GOOGLE_API_KEY_2);
   push(process.env.GOOGLE_API_KEY_3);
 
@@ -48,14 +53,14 @@ export function getGoogleApiKeys(): string[] {
 }
 
 /**
- * Returns keys for Web Research: prioritizes optional GOOGLE_SEARCH_API_KEY
- * so heavy search traffic never competes with live voice quota.
+ * Returns keys for Web Research: when GOOGLE_SEARCH_API_KEY is configured,
+ * keeps it strictly isolated from live voice quota so web searches never
+ * consume voice-call keys. Falls back to the main pool only if unset.
  */
 export function getWebSearchApiKeys(): string[] {
   const searchKey = process.env.GOOGLE_SEARCH_API_KEY?.trim();
-  const baseKeys = getGoogleApiKeys();
-  if (!searchKey) return baseKeys;
-  return [searchKey, ...baseKeys.filter((k) => k !== searchKey)];
+  if (searchKey) return [searchKey];
+  return getGoogleApiKeys();
 }
 
 /**

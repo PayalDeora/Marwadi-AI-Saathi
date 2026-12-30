@@ -7,10 +7,38 @@ export const viewport: Viewport = {
   maximumScale: 1,
 };
 
+const SITE_URL = 'https://marwadi-ai-saathi.vercel.app';
+const SITE_TITLE = 'AI Saathi — Hathai Ram & Gyanu Bai | Marwadi Voice AI';
+const SITE_DESCRIPTION =
+  'खम्मा घणी सा! Meet Hathai Ram & Gyanu Bai — authentic Jodhpuri Marwadi real-time voice AI companions with 60fps lip-sync avatars, live Google Search research, and a glowing Mehrangarh Fort experience. Created by Payal Deora.';
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: 'AI Saathi — आपका मारवाड़ी बातों वाला साथी',
-  description:
-    'अपनी मारवाड़ी और हिन्दी बोली में बात करें। रियल-टाइम लिप-सिंक अवतार और गर्मजोशी भरी आवाज़ के साथ AI Saathi आपका अपना साथी है।',
+  description: SITE_DESCRIPTION,
+  authors: [{ name: 'Payal Deora' }],
+  openGraph: {
+    type: 'website',
+    url: SITE_URL,
+    siteName: 'Marwadi AI Saathi',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    locale: 'hi_IN',
+    images: [
+      {
+        url: '/mehrangarh-fort.jpg',
+        width: 1280,
+        height: 720,
+        alt: 'Mehrangarh Fort & Jaswant Thada at sunset — Marwadi AI Saathi by Payal Deora',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: SITE_TITLE,
+    description: SITE_DESCRIPTION,
+    images: ['/mehrangarh-fort.jpg'],
+  },
   icons: {
     icon: [
       { url: '/favicon.ico' },
