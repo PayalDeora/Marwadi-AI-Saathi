@@ -41,7 +41,7 @@ export type WebResearchSource = {
   url: string;
 };
 
-const RESEARCH_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'] as const;
+const RESEARCH_MODELS = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.0-flash'] as const;
 const MAX_QUERY_LENGTH = 500;
 const SEARCH_CACHE_TTL_MS = 5 * 60_000;
 
@@ -180,8 +180,15 @@ export async function POST(request: NextRequest) {
         lastStatus = geminiResponse.status;
         lastErrMsg = parsed.error?.message ?? String(geminiResponse.status);
         console.warn(`[web-research] ${model} failed (${geminiResponse.status}): ${lastErrMsg}`);
-        if (!isQuotaOrRateLimitError(geminiResponse.status, lastErrMsg)) {
+        const isDeprecatedOrMissing =
+          geminiResponse.status === 404 ||
+          lastErrMsg.toLowerCase().includes('no longer available') ||
+          lastErrMsg.toLowerCase().includes('not found');
+        if (!isQuotaOrRateLimitError(geminiResponse.status, lastErrMsg) && !isDeprecatedOrMissing) {
           break outer;
+        }
+        if (isDeprecatedOrMissing) {
+          break; // Try the next model immediately instead of retrying the same deprecated model.
         }
       }
     }
