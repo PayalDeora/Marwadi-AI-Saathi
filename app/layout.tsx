@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { Analytics } from '@vercel/analytics/next';
 import './globals.css';
 
 export const viewport: Viewport = {
@@ -71,7 +72,10 @@ export default function RootLayout({
       <head>
         <link rel="preload" href="/greeting-male.wav" as="audio" type="audio/wav" />
       </head>
-      <body className="h-full min-h-screen antialiased">{children}</body>
+      <body className="h-full min-h-screen antialiased">
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }
