@@ -1,4 +1,3 @@
-import { createHmac } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   Agent,
@@ -9,7 +8,6 @@ import {
   GeminiLiveModels,
   GeminiThinkingLevels,
   type GeminiThinkingLevel,
-  type LlmTool,
 } from 'agora-agents';
 import { ClientStartRequest, AgentResponse, type SaathiLanguage } from '@/types/conversation';
 import { DEFAULT_AGENT_UID } from '@/lib/agora';
@@ -56,69 +54,6 @@ const SDK_MODELS = {
   [GEMINI_38_LIVE_MODEL]: GeminiLiveModels.Live38,
   [GEMINI_38_LIVE_EXTENDED_THINKING_MODEL]: GeminiLiveModels.Live38ExtendedThinking,
 } as const;
-
-function resolveToolBaseUrl(): string {
-  const explicit = process.env.AGENT_TOOL_BASE_URL?.trim() || process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (explicit && explicit.startsWith('https://')) {
-    return explicit.replace(/\/+$/, '');
-  }
-  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) {
-    return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.replace(/\/+$/, '')}`;
-  }
-  if (process.env.VERCEL_URL) {
-    return `https://${process.env.VERCEL_URL.replace(/\/+$/, '')}`;
-  }
-  // Agora cloud servers cannot reach localhost, so fall back to the public HTTPS deployment.
-  return 'https://marwadi-ai-saathi.vercel.app';
-}
-
-function buildLiveWebSearchTool(
-  appCertificate: string,
-  language: SaathiLanguage,
-  voice: 'male' | 'female',
-): LlmTool {
-  const toolSig = createHmac('sha256', appCertificate)
-    .update('saathi-search-web-live')
-    .digest('hex')
-    .slice(0, 24);
-  const endpoint = `${resolveToolBaseUrl()}/api/web-research`;
-
-  return {
-    type: 'function',
-    function: {
-      name: 'search_web_live',
-      description:
-        'Search the live internet using Google Search for real-time news, current leaders, weather, sports, prices, businesses, restaurants, hotels, hospitals, colleges, tourist places, public phone numbers, addresses, opening hours, official websites, and official social media handles.',
-      parameters: {
-        type: 'object',
-        properties: {
-          query: {
-            type: 'string',
-            description:
-              'Clear, focused search query (e.g. "Janta Sweet Home Jodhpur address phone number website Instagram" or "current US President 2026" or "Jodhpur weather today").',
-          },
-        },
-        required: ['query'],
-      },
-    },
-    execution: { mode: 'sync' },
-    server: {
-      method: 'POST',
-      url: endpoint,
-      headers: {
-        'Content-Type': 'application/json',
-        'x-saathi-tool-sig': toolSig,
-      },
-      body: {
-        query: '{{args.query}}',
-        language,
-        voice,
-        mode: 'tool',
-      },
-      timeout_ms: 15000,
-    },
-  };
-}
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -225,8 +160,6 @@ export async function POST(request: NextRequest) {
     let modelUsed = selectedModel;
     let lastError: unknown = null;
 
-    const liveSearchTool = buildLiveWebSearchTool(appCertificate, language, saathi_voice);
-
     outer: for (const candidateModel of candidateModels) {
       const candidateThinking = supportsThinkingLevel(candidateModel)
         ? thinking_level
@@ -245,14 +178,12 @@ export async function POST(request: NextRequest) {
             },
           })
             .withAdvancedFeatures({ enable_rtm: true })
-            .withTools(true)
             .withMllm(
               candidateModel === GEMINI_LIVE_DUPLEX_1_MODEL
                 ? new GeminiLiveDuplex({
                     apiKey,
                     instructions: getSaathiInstructions(language, saathi_voice),
                     greetingMessage: getSaathiGreeting(language, saathi_voice),
-                    googleSearch: true,
                     ...(candidateThinking !== undefined && { thinkingLevel: candidateThinking }),
                   })
                 : new GeminiLive({
@@ -266,9 +197,6 @@ export async function POST(request: NextRequest) {
                     instructions: getSaathiInstructions(language, saathi_voice),
                     greetingMessage: getSaathiGreeting(language, saathi_voice),
                     ...(candidateThinking !== undefined && { thinkingLevel: candidateThinking }),
-                    // Live Google Search REST tool so both agents autonomously search
-                    // the internet (brief summary, phone, address, website, socials).
-                    tools: [liveSearchTool],
                     // MLLM has no ASR stage, so these flags are the only source of
                     // transcript events for the browser transcript panel.
                     transcribeAgent: true,
@@ -290,46 +218,6 @@ export async function POST(request: NextRequest) {
           lastError = err;
           const msg = err instanceof Error ? err.message : String(err);
           console.warn(`[invite-agent] start failed on ${candidateModel}: ${msg}`);
-          // Safety net: if a model variant rejects inline REST tools, retry once
-          // without tools so the live voice call still connects seamlessly.
-          if (
-            candidateModel !== GEMINI_LIVE_DUPLEX_1_MODEL &&
-            /tool|enable_tools|function_call/i.test(msg)
-          ) {
-            try {
-              const fallbackAgent = new Agent({
-                client,
-                parameters: {
-                  data_channel: 'rtm',
-                  enable_error_message: true,
-                  enable_metrics: true,
-                },
-              })
-                .withAdvancedFeatures({ enable_rtm: true })
-                .withMllm(
-                  new GeminiLive({
-                    apiKey,
-                    model: SDK_MODELS[candidateModel],
-                    voice: SAATHI_VOICES[saathi_voice],
-                    additionalParams: { language: 'hi-IN' },
-                    instructions: getSaathiInstructions(language, saathi_voice),
-                    greetingMessage: getSaathiGreeting(language, saathi_voice),
-                    ...(candidateThinking !== undefined && { thinkingLevel: candidateThinking }),
-                    transcribeAgent: true,
-                    transcribeUser: true,
-                  }),
-                );
-              agentId = await fallbackAgent.createSession({
-                channel: channel_name,
-                agentUid,
-                remoteUids: [requester_id],
-              }).start();
-              modelUsed = candidateModel;
-              break outer;
-            } catch (fallbackErr) {
-              lastError = fallbackErr;
-            }
-          }
           if (!isQuotaOrRateLimitError(null, msg)) {
             // Non-quota error (e.g., invalid Agora cert or bad channel): try remaining keys once, else stop.
             if (apiKey === apiKeys[apiKeys.length - 1]) break outer;
