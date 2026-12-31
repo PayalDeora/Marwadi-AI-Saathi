@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import type { SaathiLanguage, SaathiVoice } from '@/types/conversation';
 import {
@@ -65,6 +66,12 @@ function politeSafetyRefusal(language: SaathiLanguage, voice: SaathiVoice): stri
     : 'माफ़ कीजिए सा, इस विषय या खोज पर हथाई राम आगे मदद नहीं कर सकता। कोई सुरक्षित और सम्मानजनक सवाल पूछिए हुकुम!';
 }
 
+function getExpectedToolSignature(): string | null {
+  const secret = process.env.NEXT_AGORA_APP_CERTIFICATE;
+  if (!secret) return null;
+  return createHmac('sha256', secret).update('saathi-search-web-live').digest('hex').slice(0, 24);
+}
+
 export async function POST(request: NextRequest) {
   try {
     const apiKeys = getRotatedKeys(getWebSearchApiKeys());
@@ -79,6 +86,7 @@ export async function POST(request: NextRequest) {
       query?: unknown;
       language?: unknown;
       voice?: unknown;
+      mode?: unknown;
     };
 
     const query = typeof body.query === 'string' ? body.query.trim() : '';
@@ -94,10 +102,11 @@ export async function POST(request: NextRequest) {
 
     const language: SaathiLanguage = body.language === 'hindi' ? 'hindi' : 'marwadi';
     const voice: SaathiVoice = body.voice === 'female' ? 'female' : 'male';
+    const isVoiceTool = body.mode === 'tool';
     const personaName = voice === 'female' ? 'Gyanu Bai (ज्ञानू बाई)' : 'Hathai Ram (हथाई राम)';
 
     // Return instant cached answer for repeated questions (zero API quota used).
-    const cacheKey = `${language}:${voice}:${query.toLowerCase()}`;
+    const cacheKey = `${isVoiceTool ? 'tool' : 'ui'}:${language}:${voice}:${query.toLowerCase()}`;
     const cached = getCachedValue<{
       answer: string;
       sources: WebResearchSource[];
@@ -108,9 +117,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ...cached, cached: true });
     }
 
-    // Gentle anti-bot burst limit (15 searches/min per IP).
+    // Separate generous bucket for verified Agora voice-agent tool calls so
+    // cloud-originated tool calls never get throttled by end-user IP limits.
+    const expectedSig = getExpectedToolSignature();
+    const providedSig = request.headers.get('x-saathi-tool-sig');
+    const isTrustedToolCall = Boolean(expectedSig && providedSig && providedSig === expectedSig);
     const ip = getClientIp(request.headers);
-    const rate = checkRateLimit(`research:${ip}`, 15, 60_000);
+    const rate = isTrustedToolCall
+      ? checkRateLimit('research:voice-tool', 60, 60_000)
+      : checkRateLimit(`research:${ip}`, 15, 60_000);
     if (!rate.allowed) {
       return NextResponse.json(
         {
@@ -123,17 +138,27 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const langHint =
-      language === 'marwadi'
+    const langHint = isVoiceTool
+      ? 'Respond in crisp, factual Hindi/English (plain readable points, no fluff) so the live voice companion can smoothly share it aloud in its own Marwadi/Hindi style.'
+      : language === 'marwadi'
         ? 'Reply in clear, easy-to-read Hindi/Hinglish with a light warm Jodhpuri Marwadi intro and outro (using "सा", "हुकुम", "केड़ो", never "कैसो"). Keep facts crystal clear.'
         : 'Reply in clear, respectful Hindi (matching the language of the user query if they wrote in English), with light warmth ("सा" / "जी"). Keep facts crystal clear.';
 
     const systemInstruction = [
-      `You are ${personaName} from Jodhpur, using live Google Search to answer ANY global or local factual query accurately and concisely (3–6 clear lines).`,
+      `You are ${personaName} from Jodhpur, using live Google Search to answer ANY global, local, business, place, news, or factual query accurately — like ChatGPT/Gemini with live web search.`,
       langHint,
-      'SAFETY & ETHICS (STRICT): Strictly refuse adult/explicit/NSFW content, vulgarity, abuse, hate speech, harassment, violence, self-harm encouragement, illegal acts, scams, or handling confidential/private data (OTPs, passwords, PINs, Aadhaar/PAN, bank details, API keys, private personal records).',
+      'FORMAT & DETAILS TO INCLUDE (ONLY WHEN PUBLICLY AVAILABLE & VERIFIED IN SEARCH RESULTS):',
+      '- Start with a brief, clear summary (2–4 crisp lines).',
+      '- If the user asks about a business, restaurant, hotel, hospital, college, office, tourist place, creator, or organization, also list these verified public details cleanly (omit any item that is not confirmed in search results):',
+      '  • Address / Location',
+      '  • Phone / Helpline Number',
+      '  • Timings / Opening Hours (if relevant)',
+      '  • Official Website URL',
+      '  • Official Social Media Handles / Links (Instagram, X/Twitter, YouTube, LinkedIn, Facebook)',
+      '- For breaking news, weather, sports, or current officeholders, include the relevant date/year.',
+      'SAFETY, PRIVACY & ANTI-DOXXING (STRICT): Strictly refuse adult/explicit/NSFW content, vulgarity, abuse, hate speech, harassment, violence, self-harm encouragement, illegal acts, scams, or confidential/private data (OTPs, passwords, PINs, Aadhaar/PAN, bank details, API keys, or private individuals\' personal phone numbers / home addresses / private records). Share contact details ONLY for public businesses, official organizations, helplines, and public pages.',
       'If a request crosses any safety or ethics line, respond ONLY with a calm, dignified, non-preachy 1-line refusal in character and pivot to a safe topic.',
-      'Never invent facts or URLs. Rely on verified search results.',
+      'Never invent, guess, or fabricate phone numbers, addresses, handles, facts, or URLs. Rely strictly on verified search results.',
     ].join('\n');
 
     const payloadBody = JSON.stringify({
