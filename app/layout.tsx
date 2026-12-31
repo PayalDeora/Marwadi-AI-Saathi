@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import { Analytics } from '@vercel/analytics/next';
+import { SpeedInsights } from '@vercel/speed-insights/next';
 import './globals.css';
 
 export const viewport: Viewport = {
@@ -75,6 +76,7 @@ export default function RootLayout({
       <body className="h-full min-h-screen antialiased">
         {children}
         <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );
