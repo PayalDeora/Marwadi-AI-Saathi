@@ -11,7 +11,6 @@ import type {
 import { ErrorBoundary } from './ErrorBoundary';
 import { LoadingSkeleton } from './LoadingSkeleton';
 import { QuickstartPreCallCard } from './QuickstartPreCallCard';
-import { Volume2 } from 'lucide-react';
 import { DEFAULT_MODEL, type SupportedModel, type ThinkingLevel } from '@/lib/gemini-live-models';
 import type { SaathiLanguage, SaathiTheme, SaathiVoice } from '@/types/conversation';
 
@@ -60,7 +59,6 @@ export default function LandingPage() {
   // Start with curtains drawn so refresh shows velvet drapes immediately on frame 0 (no flash).
   const [showCurtain, setShowCurtain] = useState(true);
   const [curtainPhase, setCurtainPhase] = useState<'waiting' | 'speaking' | 'opening'>('waiting');
-  const [needsTapToHear, setNeedsTapToHear] = useState(false);
   const [curtainKey, setCurtainKey] = useState(0);
   const curtainBeginOpenRef = useRef<(() => void) | null>(null);
   const curtainSpeakNowRef = useRef<(() => void) | null>(null);
@@ -103,6 +101,7 @@ export default function LandingPage() {
     let lastGestureMs = -1000;
     let animTimer: number | undefined;
     let safetyCapTimer: number | undefined;
+    let autoOpenTimer: number | undefined;
 
     // Always welcome with Hathai Ram's trimmed studio WAV voice (/greeting-male.wav, Algenib).
     const audio = new Audio('/greeting-male.wav');
@@ -116,6 +115,7 @@ export default function LandingPage() {
     const clearTimers = () => {
       if (animTimer !== undefined) window.clearTimeout(animTimer);
       if (safetyCapTimer !== undefined) window.clearTimeout(safetyCapTimer);
+      if (autoOpenTimer !== undefined) window.clearTimeout(autoOpenTimer);
     };
 
     const stopAudio = () => {
@@ -138,8 +138,8 @@ export default function LandingPage() {
     const beginOpening = (withAudio = false) => {
       if (cancelled || opening) return;
       opening = true;
+      if (autoOpenTimer !== undefined) window.clearTimeout(autoOpenTimer);
       if (!withAudio) audioEnded = true;
-      setNeedsTapToHear(false);
       setCurtainPhase('opening');
       window.removeEventListener('pointerdown', onFirstGesture);
       window.removeEventListener('keydown', onFirstGesture);
@@ -157,10 +157,19 @@ export default function LandingPage() {
       }, 4800);
     };
 
+    const scheduleAutoOpen = (delayMs: number) => {
+      if (cancelled || opening || started || autoOpenTimer !== undefined) return;
+      autoOpenTimer = window.setTimeout(() => {
+        if (!cancelled && !opening && !started) {
+          beginOpening(false);
+        }
+      }, delayMs);
+    };
+
     const onAudioPlaying = () => {
       if (cancelled) return;
       started = true;
-      setNeedsTapToHear(false);
+      if (autoOpenTimer !== undefined) window.clearTimeout(autoOpenTimer);
       setCurtainPhase('speaking');
       beginOpening(true);
     };
@@ -199,16 +208,13 @@ export default function LandingPage() {
         const promise = audio.play();
         if (promise && typeof promise.then === 'function') {
           promise.catch(() => {
-            // Browser blocked un-interacted autoplay — hold curtains with clear tap prompt.
-            if (!cancelled && !started && !opening) {
-              setNeedsTapToHear(true);
-            }
+            // Browser blocked un-interacted autoplay — part curtains automatically so
+            // visitors launch directly into the app without requiring a tap.
+            scheduleAutoOpen(320);
           });
         }
       } catch {
-        if (!cancelled && !started && !opening) {
-          setNeedsTapToHear(true);
-        }
+        scheduleAutoOpen(320);
       }
     };
 
@@ -229,10 +235,11 @@ export default function LandingPage() {
     window.addEventListener('pointerdown', onFirstGesture);
     window.addEventListener('keydown', onFirstGesture);
 
-    // Attempt playback immediately on load (no tap required whenever browser allows autoplay).
+    // Attempt playback immediately on load; if a browser blocks autoplay or leaves
+    // play() pending, open the curtains automatically without requiring any tap.
     setCurtainPhase('waiting');
-    setNeedsTapToHear(false);
     playGreeting(curtainKey > 0);
+    scheduleAutoOpen(900);
 
     return () => {
       cancelled = true;
@@ -262,7 +269,6 @@ export default function LandingPage() {
 
   const handleReplayCurtain = () => {
     setCurtainPhase('waiting');
-    setNeedsTapToHear(false);
     setShowCurtain(true);
     setCurtainKey((k) => k + 1);
   };
@@ -455,11 +461,6 @@ export default function LandingPage() {
                 </span>
                 खम्मा घणी सा! पधारो म्हारे मारवाड़!
               </span>
-            ) : needsTapToHear ? (
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#f5ce75]/70 bg-[#fff2c6]/15 px-3.5 py-1 text-xs font-bold tracking-wide text-[#ffe9b3] sm:text-sm">
-                <Volume2 size={14} aria-hidden="true" />
-                टैप कर सुनें व प्रवेश करें
-              </span>
             ) : (
               <span className="text-xs font-semibold tracking-widest text-[#ffe399]/90 sm:text-sm">
                 पधारो सा • स्वागत है
@@ -470,19 +471,6 @@ export default function LandingPage() {
             <span className="royal-curtain-creator-kicker">✦ Crafted with pride by ✦</span>
             <span className="royal-curtain-creator-name">Payal Deora</span>
           </div>
-          {needsTapToHear && curtainPhase !== 'opening' && (
-            <button
-              type="button"
-              data-curtain-skip="true"
-              onClick={(e) => {
-                e.stopPropagation();
-                curtainBeginOpenRef.current?.();
-              }}
-              className="absolute bottom-8 left-1/2 z-[7] -translate-x-1/2 rounded-full border border-[#f5ce75]/45 bg-[#2e030c]/75 px-4 py-1.5 text-xs font-semibold text-[#ffe8b3]/90 backdrop-blur-sm transition hover:bg-[#520510] hover:text-white"
-            >
-              बिना आवाज़ प्रवेश करें
-            </button>
-          )}
         </div>
       )}
       {/* Hero shell: either shows the pre-call CTA or swaps in the live conversation experience. */}
