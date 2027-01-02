@@ -59,11 +59,15 @@ const MAX_QUERY_LENGTH = 500;
 const SEARCH_CACHE_TTL_MS = 5 * 60_000;
 
 const SAFETY_SETTINGS = [
-  { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-  { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_LOW_AND_ABOVE' },
-  { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_LOW_AND_ABOVE' },
-  { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_LOW_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+  { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
 ];
+
+// Avoid wasting 3 round-trips retrying `google_search` grounding on every request
+// when the project's free-tier quota reports 429; re-check every 15 minutes.
+let groundingCooldownUntil = 0;
 
 const WEATHER_CODE_LABELS: Record<number, string> = {
   0: 'Clear sky',
@@ -416,20 +420,28 @@ export async function POST(request: NextRequest) {
     ].join('\n');
 
     // Tier 1: Try native Google Search Grounding (works automatically when billing is enabled on key).
-    const grounded = await callGemini(apiKeys, systemInstruction, query, true);
-    if (grounded.data) {
-      const resultPayload = buildResultFromGemini(grounded.data, language, voice);
-      setCachedValue(cacheKey, resultPayload, SEARCH_CACHE_TTL_MS);
-      return NextResponse.json(resultPayload);
+    if (Date.now() >= groundingCooldownUntil) {
+      const grounded = await callGemini(apiKeys, systemInstruction, query, true);
+      if (grounded.data) {
+        const resultPayload = buildResultFromGemini(grounded.data, language, voice);
+        if (!resultPayload.blocked) {
+          setCachedValue(cacheKey, resultPayload, SEARCH_CACHE_TTL_MS);
+        }
+        return NextResponse.json(resultPayload);
+      }
+      if (isQuotaOrRateLimitError(grounded.status, grounded.errMsg)) {
+        groundingCooldownUntil = Date.now() + 15 * 60_000;
+      }
     }
 
     // Tier 2: Free-tier fallback — Google returns 429 on `google_search` grounding when billing
     // isn't enabled, so gather live snippets from public APIs (Open-Meteo, Google News RSS,
     // Wikipedia) and synthesize a clean grounded answer via Gemini Flash-Lite (works on free tier!).
+    const isWeatherQuery = /(weather|mausam|temperature|temp|rain|forecast|मौसम|तापमान|बारिश)/i.test(query);
     const [weather, news, wiki] = await Promise.all([
-      fetchLiveWeatherSnippet(query),
+      isWeatherQuery ? fetchLiveWeatherSnippet(query) : Promise.resolve(null),
       fetchGoogleNewsSnippets(query),
-      fetchWikipediaSnippets(query),
+      isWeatherQuery ? Promise.resolve({ lines: [], sources: [] }) : fetchWikipediaSnippets(query),
     ]);
 
     const contextLines: string[] = [];
@@ -466,7 +478,9 @@ export async function POST(request: NextRequest) {
       fallbackSources,
       query,
     );
-    setCachedValue(cacheKey, resultPayload, SEARCH_CACHE_TTL_MS);
+    if (!resultPayload.blocked) {
+      setCachedValue(cacheKey, resultPayload, SEARCH_CACHE_TTL_MS);
+    }
     return NextResponse.json(resultPayload);
   } catch (error) {
     console.error('Unexpected web research error:', error);
